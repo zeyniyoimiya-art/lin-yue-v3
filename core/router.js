@@ -3,6 +3,7 @@ import { config } from '../config.js';
 import { find } from './registry.js';
 import { groupSettings } from './store.js';
 import { withRetry } from '../lib/retry.js';
+import { remember } from '../lib/msgstore.js';
 
 const cooldown = new Map(); // jid|sender -> timestamp
 const CD_MS = 700;
@@ -56,6 +57,7 @@ async function checkAntilink(sock, msg, jid, info) {
 
 export async function handleMessage(sock, msg) {
   if (!msg?.message || msg.key?.remoteJid === 'status@broadcast') return;
+  remember(msg); // también los PROPIOS: el citado puede venir sin enlace (lib/msgstore.js)
   const jid = msg.key.remoteJid;
   if (!jid || jid.endsWith('@newsletter')) return;
 

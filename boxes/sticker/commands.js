@@ -2,9 +2,8 @@
 import fs from 'node:fs';
 import { config } from '../../config.js';
 import { mediaToFile, toSticker, toImage, stickerToVideo, tmpFile, quotedMessage, ensureFfmpegOnPath, probeDuration, unwrapMessage, extractAudio, contextInfoOf } from '../../lib/media.js';
-import { fusionLayout, planBySize, pickSide } from './engine.js';
+import { fusionLayout, planBySize, pickSide, pickAudio } from './engine.js';
 import { withRetry } from '../../lib/retry.js';
-import { getOriginal } from '../../lib/msgstore.js';
 import { setPending, takePending, clearPending } from './pending.js';
 
 const SOUND_ARGS = /^(sound|audio|snd|sonido)$/i;
@@ -31,11 +30,10 @@ function mediaParts(ctx) {
 async function downloadSide(ctx, pick, ext, paths) {
   const out = tmpFile(ext);
   paths.push(out);
-  if (pick.side === 'own') {
-    const fake = { message: { [pick.key]: { ...pick.container[pick.key], contextInfo: undefined } } };
-    return mediaToFile(fake, out);
-  }
-  return mediaToFile(ctx.msg, out);
+  const target = pick.side === 'own'
+    ? { message: { [pick.key]: { ...pick.container[pick.key], contextInfo: undefined } } }
+    : ctx.msg;
+  return withRetry(() => mediaToFile(target, out), { label: 'dl' });
 }
 
 async function sendOgg(ctx, ogg, secs) {
@@ -57,7 +55,8 @@ const HELP = {
   sc: `🔊 *Sticker con audio* — dos formas:
 1️⃣ *Todo junto*: adjunta la imagen/sticker y *responde* a un audio con ${config.prefix}sc
 2️⃣ *Por partes*: manda la imagen/sticker con ${config.prefix}sc → luego el audio con ${config.prefix}sc
-✅ Acepta imágenes y stickers (los GIF salen animados con sonido).
+✅ Acepta imágenes, stickers fijos y GIFs (salen animados con sonido).
+🎙️ Audio: notas de voz Y archivos — .opus, .mp3, .m4a, .wav, .aac…
 🎬 ¿Video completo? Usa ${config.prefix}ss`,
   sound: `🔊 *Sound sticker*
 Responde a un VIDEO con *${config.prefix}ss* (o ${config.prefix}s sound).
@@ -265,9 +264,9 @@ export const commands = [
     usage: 'Adjunta una imagen/sticker y responde a otra (si una tiene sonido, la fusión suena)',
     async execute(ctx) {
       const own = ctx.msg.message || {};
-      const attachKey = own.imageMessage ? 'imageMessage' : own.stickerMessage ? 'stickerMessage' : null;
+      const attachKey = own.imageMessage ? 'imageMessage' : own.stickerMessage ? 'stickerMessage' : own.audioStickerMessage ? 'audioStickerMessage' : null;
       const q = quotedMessage(ctx.msg);
-      const qOk = Boolean(q && (q.imageMessage || q.stickerMessage));
+      const qOk = Boolean(q && (q.imageMessage || q.stickerMessage || q.audioStickerMessage));
       if (own.audioMessage || q?.audioMessage) {
         return ctx.reply(`Eso es *${config.prefix}sc* — imagen/sticker + audio → sticker que suena 🎧`);
       }
@@ -296,8 +295,8 @@ export const commands = [
         // ¿algún lado trae audio (sticker con sonido)? → la fusión sale CON sonido
         const baileysMod = await import('baileys');
         const vendor = await import('../../vendor/wa-sound-sticker/index.js');
-        const infoOwn = attachKey === 'stickerMessage' ? vendor.extractSoundStickerInfo(own) : null;
-        const infoQ = q.stickerMessage ? vendor.extractSoundStickerInfo(q) : null;
+        const infoOwn = attachKey?.endsWith('stickerMessage') ? vendor.extractSoundStickerInfo(own) : null;
+        const infoQ = (q.stickerMessage || q.audioStickerMessage) ? vendor.extractSoundStickerInfo(q) : null;
         const soundSide = infoOwn?.hasAudio ? 'own' : infoQ?.hasAudio ? 'quoted' : null;
         if (soundSide) {
           const dl = await vendor.downloadSoundSticker(
@@ -370,32 +369,22 @@ export const commands = [
     async execute(ctx) {
       const own = unwrapMessage(ctx.msg.message);
       const q = quotedMessage(ctx.msg);
-      let img = pickSide(own, q, ['imageMessage', 'stickerMessage']);
-      let aud = pickSide(own, q, ['audioMessage']);
+      let img = pickSide(own, q, ['imageMessage', 'stickerMessage', 'audioStickerMessage']);
+      let aud = pickAudio(own, q);
 
       // video con audio de una vez → ese es .ss
       if (!img && !aud && pickSide(own, q, ['videoMessage'])) {
         return ctx.reply(`🎬 Eso es un video — para sticker CON audio desde video usa *${config.prefix}ss*.`);
       }
 
-      // ¿falta un lado? lo busco en un pendiente guardado (llegó en otro mensaje)
-      const loadStored = (key, keys) => {
-        const m = key && getOriginal(key.jid, key.id);
-        const c = m && unwrapMessage(m.message);
-        return (c && pickSide(c, null, keys)) || null;
-      };
+      // ¿falta un lado? lo busco en un pendiente guardado (el medio VIAJA DENTRO
+      // del pendiente — no depende de la caché de mensajes)
       if (img && !aud) {
         const p = takePending(ctx.jid, 'audio');
-        if (p) {
-          aud = loadStored(p, ['audioMessage']);
-          if (!aud) return ctx.reply(`⏳ Ese audio guardado ya no está en mi memoria — mándalo de nuevo con ${config.prefix}sc.`);
-        }
+        if (p) aud = pickAudio(p.container, null);
       } else if (!img && aud) {
         const p = takePending(ctx.jid, 'image');
-        if (p) {
-          img = loadStored(p, ['imageMessage', 'stickerMessage']);
-          if (!img) return ctx.reply(`⏳ Esa imagen guardada ya no está en mi memoria — mándala de nuevo con ${config.prefix}sc.`);
-        }
+        if (p) img = pickSide(p.container, null, ['imageMessage', 'stickerMessage', 'audioStickerMessage']);
       }
 
       // sigue faltando un lado → guárdalo y pide el otro (modo 2 pasos)
@@ -406,7 +395,7 @@ export const commands = [
           const id = one.side === 'own'
             ? ctx.msg.key.id
             : (contextInfoOf(ctx.msg)?.stanzaId || null);
-          if (id) setPending(ctx.jid, kind, { jid: ctx.msg.key.remoteJid, id });
+          setPending(ctx.jid, kind, { id, container: one.container });
           return ctx.reply(kind === 'image'
             ? `📸 *Imagen/sticker guardado* (15 min)\nAhora mándame el *audio* con ${config.prefix}sc — o respóndeme con él — y los uno 🔊\n(También vale todo junto: adjunta la imagen y *responde* al audio con ${config.prefix}sc)`
             : `🎧 *Audio guardado* (15 min)\nAhora mándame la *imagen o sticker* con ${config.prefix}sc y los uno 🔊`);
@@ -423,7 +412,7 @@ export const commands = [
 
         // visual: imagen tal cual · sticker fijo → png · sticker GIF → mp4 (el audio va aparte)
         let visual = mImg.path;
-        if (img.key === 'stickerMessage') {
+        if (img.key !== 'imageMessage') { // sticker fijo, GIF o sticker con audio
           if (mImg.meta?.isAnimated) {
             const mp4 = tmpFile('mp4');
             paths.push(mp4);
@@ -470,14 +459,14 @@ export const commands = [
       const q = quotedMessage(ctx.msg);
       const content = q || own;
       const vid = pickSide(own, q, ['videoMessage']);
-      const aud = pickSide(own, q, ['audioMessage']);
+      const aud = pickAudio(own, q);
       let info = null;
       if (content?.stickerMessage) {
         const { extractSoundStickerInfo } = await import('../../vendor/wa-sound-sticker/index.js');
         info = extractSoundStickerInfo(content);
       }
       if (!info?.hasAudio && !vid && !aud) {
-        if (pickSide(own, q, ['imageMessage', 'stickerMessage'])) {
+        if (pickSide(own, q, ['imageMessage', 'stickerMessage', 'audioStickerMessage'])) {
           return ctx.reply(`Una imagen no tiene audio 🙃 — si quieres un sticker que SUENA: *${config.prefix}sc* (imagen/sticker + audio).`);
         }
         return ctx.reply('🎧 *Extraer audio*\nResponde a un *video* (saca su audio) o a un *sticker con sonido*.\nSale un audio suelto para reproducir o guardar.');

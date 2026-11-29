@@ -74,3 +74,25 @@ export function pickSide(own, quoted, keys) {
   if (quoted) for (const k of keys) if (quoted[k]) return { side: 'quoted', key: k, container: quoted };
   return null;
 }
+
+const AUDIO_FILE = /\.(opus|ogg|oga|mp3|m4a|aac|wav|flac)$/i;
+
+/**
+ * Lado de AUDIO en cualquier formato: nota de voz (audioMessage) O documento
+ * con mimetype/extensión de audio (.opus, .mp3, .m4a, .wav…). Los documentos
+ * que NO son audio (PDF…) devuelven null.
+ */
+export function pickAudio(own, quoted) {
+  const direct = pickSide(own, quoted, ['audioMessage']);
+  if (direct) return direct;
+  for (const [c, side] of [[own, 'own'], [quoted, 'quoted']]) {
+    const d = c?.documentMessage;
+    if (!d) continue;
+    const mime = String(d.mimetype || '');
+    const fname = String(d.fileName || '');
+    if (mime.startsWith('audio/') || AUDIO_FILE.test(fname)) {
+      return { side, key: 'documentMessage', container: c };
+    }
+  }
+  return null;
+}

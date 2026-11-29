@@ -55,7 +55,7 @@ export const box = {
 - `.tov` / `.toimg` — video↔sticker, sticker→imagen
 - **`.fus`** — fusiona 2 imágenes/stickers en uno; **si uno trae audio, la fusión suena** 🔊
 - **`.dur`** — duración en base al tamaño: cuántos segundos caben en 950 KB
-- **`.sc`** — imagen/sticker + audio → **sticker que suena**; en **1 paso** (adjunta + responde) o **2 pasos** (imagen `.sc` → luego audio `.sc`; guarda el lado 15 min). Los GIF salen animados con sonido
+- **`.sc`** — imagen/sticker + audio → **sticker que suena**; en **1 paso** (adjunta + responde) o **2 pasos** (imagen `.sc` → luego audio `.sc`; el medio viaja DENTRO del pendiente, 15 min). Acepta stickers fijos, GIFs (salen animados) y **cualquier audio**: notas de voz + archivos `.opus`/`.mp3`/`.m4a`/`.wav`
 - **`.saud`** (alias `.mp3`) — video o sticker con sonido → **audio suelto** Ogg/Opus
 - **`.flip`** (alias `.espejo`) — imagen/video/sticker → **espejo horizontal**
 
