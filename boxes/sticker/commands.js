@@ -1,8 +1,8 @@
 // commands/sticker.js — .s normal · .sg animado (≤16 s) · .ss con sonido (≤16 s)
 import fs from 'node:fs';
 import { config } from '../../config.js';
-import { mediaToFile, toSticker, toImage, stickerToVideo, tmpFile, quotedMessage, ensureFfmpegOnPath, probeDuration } from '../../lib/media.js';
-import { fusionLayout, planBySize } from './engine.js';
+import { mediaToFile, toSticker, toImage, stickerToVideo, tmpFile, quotedMessage, ensureFfmpegOnPath, probeDuration, unwrapMessage, extractAudio } from '../../lib/media.js';
+import { fusionLayout, planBySize, pickSide } from './engine.js';
 import { withRetry } from '../../lib/retry.js';
 
 const SOUND_ARGS = /^(sound|audio|snd|sonido)$/i;
@@ -25,10 +25,33 @@ function mediaParts(ctx) {
   };
 }
 
+/** Descarga UN lado específico (adjunto o citado) sin que el otro lado intercepte. */
+async function downloadSide(ctx, pick, ext, paths) {
+  const out = tmpFile(ext);
+  paths.push(out);
+  if (pick.side === 'own') {
+    const fake = { message: { [pick.key]: { ...pick.container[pick.key], contextInfo: undefined } } };
+    return mediaToFile(fake, out);
+  }
+  return mediaToFile(ctx.msg, out);
+}
+
+async function sendOgg(ctx, ogg, secs) {
+  await withRetry(() => ctx.sock.sendMessage(ctx.jid, {
+    audio: { url: ogg },
+    mimetype: 'audio/ogg; codecs=opus',
+    ptt: false,
+    ...(secs > 0.05 ? { seconds: Math.max(1, Math.round(secs)) } : {}),
+  }, { quoted: ctx.msg }), { label: 'saud' });
+}
+
 const HELP = {
   none: `Responde a una imagen o video con *${config.prefix}s* (normal)
 🎞️ *${config.prefix}sg* → sticker animado (video/GIF, hasta 16 s)
-🔊 *${config.prefix}ss* → sticker CON AUDIO (suena todo; tope = archivo ~950KB)`,
+🔊 *${config.prefix}ss* → sticker CON AUDIO (suena todo; tope = archivo ~950KB)
+🧩 *${config.prefix}fus* → fusiona 2 imágenes/stickers (con audio si uno lo trae)
+🔊 *${config.prefix}sc* → imagen + audio → sticker que suena
+🪞 *${config.prefix}flip* → espejo · 🎧 *${config.prefix}saud* → saca el audio`,
   sound: `🔊 *Sound sticker*
 Responde a un VIDEO con *${config.prefix}ss* (o ${config.prefix}s sound).
 Suena TODO el video — el límite es el **archivo (~950 KB ≈ 10 min)**, no el reloj 🎵
@@ -231,20 +254,25 @@ export const commands = [
     name: 'fus',
     aliases: ['fusion', 'fusionar', 'fundir'],
     category: 'stickers',
-    desc: '🧩 Fusiona 2 imágenes en UN sticker (lienzo 512×512)',
-    usage: 'Adjunta 1 imagen y responde a otra imagen/sticker',
+    desc: '🧩 Fusiona 2 imágenes/stickers en UN sticker — con AUDIO si uno lo trae',
+    usage: 'Adjunta una imagen/sticker y responde a otra (si una tiene sonido, la fusión suena)',
     async execute(ctx) {
-      if (!ctx.msg.message?.imageMessage) {
-        return ctx.reply('🧩 *Fusión*\nAdjunta *una imagen* y *responde* a otra imagen o sticker.\nSale un solo sticker fusionado.');
+      const own = ctx.msg.message || {};
+      const attachKey = own.imageMessage ? 'imageMessage' : own.stickerMessage ? 'stickerMessage' : null;
+      const q = quotedMessage(ctx.msg);
+      const qOk = Boolean(q && (q.imageMessage || q.stickerMessage));
+      if (!attachKey || !qOk) {
+        return ctx.reply('🧩 *Fusión*\nAdjunta *una imagen o sticker* y *responde* a otra imagen/sticker.\nSi uno de los dos tiene AUDIO, la fusión sale con sonido 🔊');
       }
       const layout = fusionLayout(2);
       const p1 = tmpFile('a'), p2 = tmpFile('b'), canvas = tmpFile('c'), out = tmpFile('webp');
+      let oggFus = null;
       try {
         // la adjunta: le quitamos contextInfo para que mediaToFile NO tome la citada
-        const attached = { message: { imageMessage: { ...ctx.msg.message.imageMessage, contextInfo: undefined } } };
+        const attached = { message: { [attachKey]: { ...own[attachKey], contextInfo: undefined } } };
         const m1 = await mediaToFile(attached, p1);
         const m2 = await mediaToFile(ctx.msg, p2); // la citada (quoted)
-        if (!m1 || !m2) return ctx.reply('Necesito 2 imágenes: adjunta una y responde a otra.');
+        if (!m1 || !m2) return ctx.reply('Necesito 2 imágenes/stickers: adjunta uno y responde a otro.');
         const sharp = (await import('sharp')).default;
         const layers = [];
         for (const [i, src] of [m1.path, m2.path].entries()) {
@@ -254,11 +282,39 @@ export const commands = [
         }
         await sharp({ create: { width: 512, height: 512, channels: 4, background: '#000000' } })
           .composite(layers).png().toFile(canvas);
-        await toSticker(canvas, out, { animated: false });
-        await withRetry(() => ctx.sock.sendMessage(ctx.jid, { sticker: { url: out } }, { quoted: ctx.msg }), { label: 'sticker' });
-        await ctx.react('🧩');
+
+        // ¿algún lado trae audio (sticker con sonido)? → la fusión sale CON sonido
+        const baileysMod = await import('baileys');
+        const vendor = await import('../../vendor/wa-sound-sticker/index.js');
+        const infoOwn = attachKey === 'stickerMessage' ? vendor.extractSoundStickerInfo(own) : null;
+        const infoQ = q.stickerMessage ? vendor.extractSoundStickerInfo(q) : null;
+        const soundSide = infoOwn?.hasAudio ? 'own' : infoQ?.hasAudio ? 'quoted' : null;
+        if (soundSide) {
+          const dl = await vendor.downloadSoundSticker(
+            { key: ctx.msg.key, message: soundSide === 'own' ? own : q },
+            { baileys: baileysMod },
+          );
+          oggFus = tmpFile('ogg');
+          await fs.promises.writeFile(oggFus, dl.audioBuffer);
+          await withRetry(() => vendor.sendSoundSticker(ctx.sock, ctx.jid, {
+            filePath: canvas,
+            audioPath: oggFus,
+            fit: 'cover',
+            maxDurationSec: config.maxSoundSec,
+            packName: config.botName,
+            publisher: config.botName,
+            emojis: ['🔊'],
+            quoted: ctx.msg,
+            baileys: baileysMod,
+          }), { label: 'fus:audio' });
+          await ctx.react('🔊');
+        } else {
+          await toSticker(canvas, out, { animated: false });
+          await withRetry(() => ctx.sock.sendMessage(ctx.jid, { sticker: { url: out } }, { quoted: ctx.msg }), { label: 'sticker' });
+          await ctx.react('🧩');
+        }
       } finally {
-        for (const f of [p1, p2, canvas, out]) fs.promises.rm(f, { force: true }).catch(() => {});
+        for (const f of [p1, p2, canvas, out, oggFus]) fs.promises.rm(f, { force: true }).catch(() => {});
       }
     },
   },
@@ -290,6 +346,133 @@ export const commands = [
         );
       } finally {
         fs.promises.rm(p, { force: true }).catch(() => {});
+      }
+    },
+  },
+
+  // ── EXPERIMENTO v3: imagen + audio → sticker ESTÁTICO que suena ──
+  {
+    name: 'sc',
+    aliases: ['scon', 'conaudio', 'stickerconaudio'],
+    category: 'stickers',
+    desc: '🔊 Imagen + audio → sticker ESTÁTICO que suena',
+    usage: 'Adjunta una imagen y responde a un audio (o al revés)',
+    async execute(ctx) {
+      const own = unwrapMessage(ctx.msg.message);
+      const q = quotedMessage(ctx.msg);
+      const img = pickSide(own, q, ['imageMessage', 'stickerMessage']);
+      const aud = pickSide(own, q, ['audioMessage']);
+      if (!img || !aud) {
+        return ctx.reply('🔊 *Sticker con audio*\nAdjunta una *imagen* y responde a un *audio* (o al revés).\nSale un sticker normal que SUENA 🔊');
+      }
+      await ctx.react('⏳');
+      const paths = [];
+      try {
+        const mImg = await downloadSide(ctx, img, 'img', paths);
+        const mAud = await downloadSide(ctx, aud, 'ogg', paths);
+        if (!mImg || !mAud) return ctx.reply('No pude descargar la imagen o el audio.');
+        const baileysMod = await import('baileys');
+        const { sendSoundSticker } = await import('../../vendor/wa-sound-sticker/index.js');
+        ensureFfmpegOnPath();
+        await withRetry(() => sendSoundSticker(ctx.sock, ctx.jid, {
+          filePath: mImg.path,
+          audioPath: mAud.path,
+          fit: 'cover',
+          maxDurationSec: config.maxSoundSec,
+          packName: config.botName,
+          publisher: config.botName,
+          emojis: ['🔊'],
+          quoted: ctx.msg,
+          baileys: baileysMod,
+        }), { label: 'sc' });
+        await ctx.react('🔊');
+      } finally {
+        for (const f of paths) fs.promises.rm(f, { force: true }).catch(() => {});
+      }
+    },
+  },
+  // ── EXPERIMENTO v3: extraer audio (video o sticker con sonido) ──
+  {
+    name: 'saud',
+    aliases: ['mp3', 'extraer', 'sacaraudio'],
+    category: 'stickers',
+    desc: '🎧 Video o sticker con sonido → audio suelto (Ogg/Opus)',
+    usage: '.saud (responde a un video o a un sticker CON audio)',
+    async execute(ctx) {
+      const own = unwrapMessage(ctx.msg.message);
+      const q = quotedMessage(ctx.msg);
+      const content = q || own;
+      const vid = pickSide(own, q, ['videoMessage']);
+      const aud = pickSide(own, q, ['audioMessage']);
+      let info = null;
+      if (content?.stickerMessage) {
+        const { extractSoundStickerInfo } = await import('../../vendor/wa-sound-sticker/index.js');
+        info = extractSoundStickerInfo(content);
+      }
+      if (!info?.hasAudio && !vid && !aud) {
+        return ctx.reply('🎧 *Extraer audio*\nResponde a un *video* (saca su audio) o a un *sticker con sonido*.\nSale un audio suelto para reproducir o guardar.');
+      }
+      if (!info?.hasAudio && !vid && aud) return ctx.reply('Ese ya es audio ✅');
+      await ctx.react('⏳');
+      const paths = [];
+      try {
+        if (info?.hasAudio) {
+          const baileysMod = await import('baileys');
+          const { downloadSoundSticker } = await import('../../vendor/wa-sound-sticker/index.js');
+          const dl = await downloadSoundSticker({ key: ctx.msg.key, message: content }, { baileys: baileysMod });
+          const ogg = tmpFile('ogg');
+          paths.push(ogg);
+          fs.writeFileSync(ogg, dl.audioBuffer);
+          await sendOgg(ctx, ogg, dl.audioSeconds || 0);
+          await ctx.react('🎧');
+          return;
+        }
+        const m = await downloadSide(ctx, vid, 'mp4', paths);
+        if (!m) return ctx.reply('No pude descargar el video.');
+        const ogg = tmpFile('ogg');
+        paths.push(ogg);
+        try {
+          await extractAudio(m.path, ogg);
+        } catch {
+          return ctx.reply('😕 Ese video no tiene pista de audio.');
+        }
+        await sendOgg(ctx, ogg, await probeDuration(ogg));
+        await ctx.react('🎧');
+      } finally {
+        for (const f of paths) fs.promises.rm(f, { force: true }).catch(() => {});
+      }
+    },
+  },
+  // ── EXPERIMENTO v3: espejo ──
+  {
+    name: 'flip',
+    aliases: ['espejo', 'mirror', 'voltear'],
+    category: 'stickers',
+    desc: '🪞 Imagen/video/sticker → sticker con espejo horizontal',
+    usage: '.flip (adjunta o responde a una imagen/video/sticker)',
+    async execute(ctx) {
+      const own = unwrapMessage(ctx.msg.message);
+      const q = quotedMessage(ctx.msg);
+      const src = pickSide(own, q, ['imageMessage', 'videoMessage', 'stickerMessage']);
+      if (!src) return ctx.reply('🪞 Adjunta o responde a una *imagen, video o sticker* con *.flip*');
+      await ctx.react('⏳');
+      const paths = [];
+      try {
+        const m = await downloadSide(ctx, src, 'src', paths);
+        if (!m) return ctx.reply('No pude descargar el medio.');
+        const out = tmpFile('webp');
+        paths.push(out);
+        // video → animado con espejo; imagen/sticker → primer frame con espejo
+        const animated = m.type === 'video';
+        await toSticker(m.path, out, { animated, vf: 'hflip' });
+        await withRetry(() => ctx.sock.sendMessage(
+          ctx.jid,
+          { sticker: { url: out }, ...(animated ? { isAnimated: true } : {}) },
+          { quoted: ctx.msg },
+        ), { label: 'flip' });
+        await ctx.react('🪞');
+      } finally {
+        for (const f of paths) fs.promises.rm(f, { force: true }).catch(() => {});
       }
     },
   },

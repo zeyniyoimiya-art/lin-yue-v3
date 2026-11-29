@@ -64,3 +64,13 @@ export function fusionLayout(count) {
     h: 256,
   }));
 }
+
+/**
+ * Elige de qué lado (adjunto o citado) viene un tipo de media.
+ * keys: p.ej. ['imageMessage','stickerMessage'] — devuelve { side, key, container } o null.
+ */
+export function pickSide(own, quoted, keys) {
+  if (own) for (const k of keys) if (own[k]) return { side: 'own', key: k, container: own };
+  if (quoted) for (const k of keys) if (quoted[k]) return { side: 'quoted', key: k, container: quoted };
+  return null;
+}

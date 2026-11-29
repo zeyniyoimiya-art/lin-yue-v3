@@ -49,12 +49,15 @@ export const box = {
 3. `npm test` → el registry debe cargarla **sin errores**.
 4. Los errores de sus comandos aparecerán como `[caja:mi-experimento]…`.
 
-## Cajita actual: `sticker` 🧩
+## Cajita actual: `sticker` 🧩 (10 comandos)
 
 - `.s` / `.sg` / `.ss` — sticker, gif animado, sound sticker (webp+ogg)
 - `.tov` / `.toimg` — video↔sticker, sticker→imagen
-- **`.fus`** — fusiona 2 imágenes en un sticker (adjunta una + responde a otra)
+- **`.fus`** — fusiona 2 imágenes/stickers en uno; **si uno trae audio, la fusión suena** 🔊
 - **`.dur`** — duración en base al tamaño: cuántos segundos caben en 950 KB
+- **`.sc`** — imagen + audio → **sticker estático que suena** (el "sticker normal con audio")
+- **`.saud`** (alias `.mp3`) — video o sticker con sonido → **audio suelto** Ogg/Opus
+- **`.flip`** (alias `.espejo`) — imagen/video/sticker → **espejo horizontal**
 
 `engine.js` concentra la matemática testeable:
 `maxDurationForBudget` · `bitrateForDuration` · `planBySize` · `fusionLayout`.
