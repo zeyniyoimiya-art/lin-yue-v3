@@ -12,8 +12,8 @@ const r = await loadBoxes(BOXES);
 
 test('las cajitas cargan sin errores', () => {
   assert.deepStrictEqual(r.errors, [], `errores: ${r.errors.join(' | ')}`);
-  assert.ok(r.boxes >= 1, `esperaba ≥1 cajita, llegó ${r.boxes}`);
-  assert.ok(r.count >= 7, `esperaba ≥7 comandos, llegó ${r.count}`);
+  assert.ok(r.boxes >= 2, `esperaba ≥2 cajitas, llegó ${r.boxes}`);
+  assert.ok(r.count >= 15, `esperaba ≥15 comandos, llegó ${r.count}`);
 });
 
 test('la cajita sticker está registrada con su conteo', () => {
@@ -21,6 +21,13 @@ test('la cajita sticker está registrada con su conteo', () => {
   assert.ok(b, 'existe boxes.get("sticker")');
   assert.strictEqual(b.name, 'sticker');
   assert.ok(b.count >= 7, `sticker debería tener ≥7 comandos, tiene ${b.count}`);
+});
+
+test('la cajita admin está registrada CON su evento de joins', () => {
+  const b = boxes.get('admin');
+  assert.ok(b, 'existe boxes.get("admin")');
+  assert.ok(b.count >= 5, `admin debería tener ≥5 comandos, tiene ${b.count}`);
+  assert.strictEqual(typeof b.events?.onParticipantAdd, 'function', 'evento onParticipantAdd');
 });
 
 test('comandos y alias resuelven', () => {
@@ -34,12 +41,18 @@ test('comandos y alias resuelven', () => {
   assert.ok(find('fus'), 'comando de fusión');
   assert.ok(find('fusionar'), 'alias de fusión');
   assert.ok(find('dur'), 'comando de duración por tamaño');
+  assert.ok(find('kick'), 'kick de la caja admin');
+  assert.strictEqual(find('expulsar'), find('kick'));
+  assert.ok(find('promote'));
+  assert.ok(find('demote'));
+  assert.ok(find('admins'));
+  assert.ok(find('autokick'));
 });
 
 test('CADA comando lleva su etiqueta de cajita', () => {
   assert.ok(commands.size > 0);
   for (const cmd of commands.values()) {
-    assert.strictEqual(cmd.box, 'sticker', `${cmd.name} debe estar etiquetado como sticker`);
+    assert.ok(boxes.has(cmd.box), `${cmd.name} → caja desconocida "${cmd.box}"`);
     assert.strictEqual(typeof cmd.execute, 'function');
     assert.ok(cmd.desc || cmd.usage, `${cmd.name} debería tener desc o usage`);
   }

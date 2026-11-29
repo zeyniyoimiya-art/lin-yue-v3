@@ -15,6 +15,7 @@ lin-yue-v3/
 ├── lib/                ← utilidades compartidas (media, retry)
 ├── vendor/             ← wa-sound-sticker (codec audio→sticker)
 ├── boxes/              ← LAS CAJITAS (un experimento = una carpeta)
+│   ├── admin/          ← CAJITA #2 (kick/promote/autokick + evento onParticipantAdd)
 │   └── sticker/        ← CAJITA #1
 │       ├── box.js         manifest: { name, title, commands }
 │       ├── commands.js    comandos: s sg ss tov toimg fus dur
@@ -30,6 +31,15 @@ lin-yue-v3/
 | `commands/` plano, todo mezclado | `boxes/<nombre>/` con su propio manifest |
 | error genérico `[cmd:ss]` | error **etiquetado**: `[caja:sticker][ss]` y el bot responde *«Falló la caja "sticker"»* |
 | tocar un módulo podía romper a otro | cada cajita se carga sola; si su `box.js` falla, se reporta **por nombre** y el resto sigue vivo |
+
+## Cajita #2: `admin` 🛡️ (v0.5.0)
+
+- `.kick` (`.expulsar`) — responde o menciona → expulsa (requiere bot + sender admin)
+- `.promote` / `.demote` — quita/pone admin
+- `.admins` (`.staff`) — dueño + admins con mención
+- **`.autokick +51`** — al entrar cualquier número con ese prefijo, **fuera de una** (se guarda por grupo; `quitar +51` · `off` · sin args = lista)
+
+La cajita se suscribe al evento `onParticipantAdd` del bot grande — así el core solo despacha y la cajita decide (errores etiquetados `[caja:admin]`).
 
 ## Cómo crear una cajita nueva (experimento)
 

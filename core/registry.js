@@ -41,6 +41,8 @@ export async function loadBoxes(boxesDir) {
       description: box.description || '',
       file: path.join(e.name, 'box.js'),
       version: box.version || '0.0.0',
+      // eventos a los que la cajita se suscribe (p.ej. onParticipantAdd)
+      events: box.events && typeof box.events === 'object' ? box.events : null,
       count: 0,
     };
     for (const c of box.commands) {

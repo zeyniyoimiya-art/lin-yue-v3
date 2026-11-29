@@ -9,6 +9,7 @@ import makeWASocket, {
 import pino from 'pino';
 import { config, AUTH_DIR } from '../config.js';
 import { handleMessage } from './router.js';
+import { boxes } from './registry.js';
 import { groupSettings } from './store.js';
 import { remember } from '../lib/msgstore.js';
 import { setLink } from '../lib/link.js';
@@ -88,6 +89,16 @@ export async function startBot({ phone = '' } = {}) {
 
   sock.ev.on('group-participants.update', async (ev) => {
     if (ev.action !== 'add') return;
+    // cajitas suscritas a eventos (p.ej. caja admin → auto-expulsión al entrar)
+    for (const b of boxes.values()) {
+      const handler = b.events?.onParticipantAdd;
+      if (!handler) continue;
+      try {
+        await handler({ sock, jid: ev.id, participants: ev.participants, action: ev.action });
+      } catch (e) {
+        console.error(`[caja:${b.name}][onParticipantAdd]`, e);
+      }
+    }
     try {
       const gs = groupSettings(ev.id);
       if (!gs.welcome) return;
