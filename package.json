@@ -1,12 +1,17 @@
 {
   "name": "lin-yue-v3",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "Lin Yue Bot v3 — arquitectura de cajas: el bot es la caja grande, cada módulo es una cajita aislada con errores etiquetados.",
   "type": "module",
   "main": "index.js",
   "scripts": {
     "start": "node index.js",
     "test": "node --test test boxes"
+  },
+  "allowScripts": {
+    "baileys": true,
+    "ffmpeg-static": true,
+    "protobufjs": true
   },
   "license": "MIT",
   "engines": {
@@ -18,6 +23,6 @@
     "ffprobe-static": "^3.1.0",
     "pino": "^10.4.0",
     "qrcode": "^1.5.4",
-    "sharp": "^0.35.5"
+    "sharp": "^0.35.6"
   }
 }

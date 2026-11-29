@@ -13,6 +13,12 @@ rem Dependencias SIEMPRE: git pull puede traer paquetes nuevos (evita
 rem "Cannot find package" cuando node_modules ya existía de antes)
 echo [Lin Yue] Revisando dependencias...
 call npm install --no-audit --no-fund
+rem npm 12 bloquea install scripts sin allowScripts → ffmpeg quedaría SIN binario
+if not exist "node_modules\ffmpeg-static\ffmpeg.exe" (
+  echo [Lin Yue] ffmpeg sin binario — aprobando script de npm e reinstalando...
+  call npm install-scripts approve ffmpeg-static 2>nul
+  call npm install --no-audit --no-fund
+)
 node index.js %*
 echo.
 echo [Lin Yue] El bot se detuvo. Presiona cualquier tecla para cerrar.

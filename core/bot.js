@@ -10,6 +10,8 @@ import pino from 'pino';
 import { config, AUTH_DIR } from '../config.js';
 import { handleMessage } from './router.js';
 import { groupSettings } from './store.js';
+import { remember } from '../lib/msgstore.js';
+import { setLink } from '../lib/link.js';
 import { installSoundStickerCodec } from '../vendor/wa-sound-sticker/index.js';
 
 // Sin este codec, Baileys descarta el campo 134 y los stickers con audio
@@ -46,9 +48,11 @@ export async function startBot({ phone = '' } = {}) {
     }
     if (connection === 'open') {
       reconnects = 0;
+      setLink(true);
       console.log(`✅ ${config.botName} conectado y listo.\n`);
     }
     if (connection === 'close') {
+      setLink(false);
       const code = lastDisconnect?.error?.output?.statusCode;
       const loggedOut = code === DisconnectReason.loggedOut;
       if (loggedOut) {
@@ -76,6 +80,7 @@ export async function startBot({ phone = '' } = {}) {
   sock.ev.on('messages.upsert', async ({ messages, type }) => {
     if (type !== 'notify') return;
     for (const m of messages) {
+      remember(m); // guardamos el original: el citado llega SIN enlace (ver lib/msgstore.js)
       try { await handleMessage(sock, m); }
       catch (e) { console.error('msg:', e.message); }
     }
