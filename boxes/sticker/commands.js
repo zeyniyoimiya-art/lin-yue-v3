@@ -70,7 +70,7 @@ async function buildAndSend(ctx, mode) {
     // 🔊 sound sticker: video con su audio nativo (vendor wa-sound-sticker, MIT)
     if (mode === 'sound') {
       try {
-        const { sendSoundSticker } = await import('../vendor/wa-sound-sticker/index.js');
+        const { sendSoundSticker } = await import('../../vendor/wa-sound-sticker/index.js');
         const baileysMod = await import('baileys'); // nuestra copia: evita doble módulo
         ensureFfmpegOnPath();
         await withRetry(() => sendSoundSticker(ctx.sock, ctx.jid, {
@@ -159,7 +159,7 @@ export const commands = [
       let audio = null;
       try {
         const baileysMod = await import('baileys');
-        const { extractSoundStickerInfo, downloadSoundSticker } = await import('../vendor/wa-sound-sticker/index.js');
+        const { extractSoundStickerInfo, downloadSoundSticker } = await import('../../vendor/wa-sound-sticker/index.js');
         const info = extractSoundStickerInfo(content);
         let result;
         if (info?.hasAudio) {
