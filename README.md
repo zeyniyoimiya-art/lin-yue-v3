@@ -1,0 +1,66 @@
+# 𝓛𝓲𝓷 𝓨𝓾𝓮 𝓑𝓸𝓽 v3 — arquitectura de cajas 📦
+
+Sala de experimentos. El bot es **una caja grande**; cada módulo es una **cajita aislada**.
+Si algo falla, el error dice **qué cajita** se rompió:
+
+```
+lin-yue-v3/
+├── index.js            ← LA CAJA GRANDE (solo arranca y carga cajitas)
+├── config.js           ← .env + rutas (BOXES_DIR = boxes/)
+├── core/
+│   ├── bot.js          ← conexión WhatsApp (QR / emparejar / reconexión)
+│   ├── router.js       ← despacha; errores → [caja:nombre][comando]
+│   ├── registry.js     ← cargador de cajitas (boxes/*/box.js)
+│   └── store.js        ← estado del usuario
+├── lib/                ← utilidades compartidas (media, retry)
+├── vendor/             ← wa-sound-sticker (codec audio→sticker)
+├── boxes/              ← LAS CAJITAS (un experimento = una carpeta)
+│   └── sticker/        ← CAJITA #1
+│       ├── box.js         manifest: { name, title, commands }
+│       ├── commands.js    comandos: s sg ss tov toimg fus dur
+│       ├── engine.js      lógica pura: fusión + duración por tamaño
+│       └── *.test.js      tests de la cajita (engine, tov, sound)
+└── test/               ← tests del andamiaje (registry, router)
+```
+
+## Por qué cajitas
+
+| Pasado (v2) | Ahora (v3) |
+|---|---|
+| `commands/` plano, todo mezclado | `boxes/<nombre>/` con su propio manifest |
+| error genérico `[cmd:ss]` | error **etiquetado**: `[caja:sticker][ss]` y el bot responde *«Falló la caja "sticker"»* |
+| tocar un módulo podía romper a otro | cada cajita se carga sola; si su `box.js` falla, se reporta **por nombre** y el resto sigue vivo |
+
+## Cómo crear una cajita nueva (experimento)
+
+1. `mkdir boxes/mi-experimento`
+2. `box.js`:
+
+```js
+import { commands } from './commands.js';
+export const box = {
+  name: 'mi-experimento',
+  title: 'Mi Experimento',
+  description: 'qué hace',
+  commands, // [{ name, aliases, desc, usage, execute(ctx) }]
+};
+```
+
+3. `npm test` → el registry debe cargarla **sin errores**.
+4. Los errores de sus comandos aparecerán como `[caja:mi-experimento]…`.
+
+## Cajita actual: `sticker` 🧩
+
+- `.s` / `.sg` / `.ss` — sticker, gif animado, sound sticker (webp+ogg)
+- `.tov` / `.toimg` — video↔sticker, sticker→imagen
+- **`.fus`** — fusiona 2 imágenes en un sticker (adjunta una + responde a otra)
+- **`.dur`** — duración en base al tamaño: cuántos segundos caben en 950 KB
+
+`engine.js` concentra la matemática testeable:
+`maxDurationForBudget` · `bitrateForDuration` · `planBySize` · `fusionLayout`.
+
+```bash
+npm install
+npm test        # node --test test boxes
+npm start       # node index.js  (QR o --phone=…)
+```

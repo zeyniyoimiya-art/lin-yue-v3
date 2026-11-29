@@ -1,0 +1,66 @@
+// boxes/sticker/engine.js — LÓGICA PURA de la cajita sticker (sin I/O):
+//   1) FUSIÓN  → cómo acomodar N imágenes en un lienzo 512×512.
+//   2) DURACIÓN POR TAMAÑO → los segundos que caben salen del presupuesto de bytes.
+// El resto de la caja (ffmpeg, WhatsApp) vive en commands.js; aquí solo matemática
+// testeable, que es lo que queremos poder cambiar sin tocar nada más.
+
+/** Límites de WhatsApp en bytes. */
+export const LIMITS = {
+  image: 98_000,   // sticker estático
+  anim: 490_000,   // sticker animado
+  sound: 950_000,  // sound sticker (webp + ogg)
+};
+
+/**
+ * Cuántos segundos caben en `budget` bytes a `bitrate` bps.
+ * usableBytes = budget * (1 - overhead); bits = usableBytes * 8; s = bits / bitrate.
+ */
+export function maxDurationForBudget(budget, { bitrate = 12_000, overhead = 0.08 } = {}) {
+  if (!(budget > 0) || !(bitrate > 0)) return 0;
+  return (budget * (1 - overhead) * 8) / bitrate;
+}
+
+/** Bitrate (bps) para que `seconds` quepan en `budget` (con techo/piso realistas). */
+export function bitrateForDuration(seconds, { budget = LIMITS.sound, overhead = 0.08, min = 8_000, max = 48_000 } = {}) {
+  if (!(seconds > 0)) return min;
+  const bps = Math.ceil((budget * (1 - overhead) * 8) / seconds);
+  return Math.max(min, Math.min(max, bps));
+}
+
+/**
+ * PLAN DE DURACIÓN POR TAMAÑO: dado un origen de N segundos, decide cuánto dura
+ * el sticker según lo que quepa en el presupuesto (el límite manda el archivo).
+ */
+export function planBySize({ sourceSeconds = 0, budget = LIMITS.sound } = {}) {
+  const secs = Number(sourceSeconds) || 0;
+  const maxSec = maxDurationForBudget(budget, { bitrate: 12_000 });
+  const duration = Math.min(secs, maxSec);
+  const bitrate = bitrateForDuration(duration, { budget });
+  const fits = secs <= maxSec;
+  return {
+    duration,                                  // ← duración final EN BASE AL TAMAÑO
+    bitrate,
+    maxDuration: maxSec,
+    fitsAtSource: fits,
+    action: fits ? 'full' : 'trim',
+  };
+}
+
+/** Rejilla de fusión: posiciones de cada imagen en el lienzo 512×512. */
+export function fusionLayout(count) {
+  if (!Number.isInteger(count) || count < 2 || count > 4) {
+    throw new Error(`la fusión necesita 2–4 imágenes (llegaron ${count})`);
+  }
+  if (count === 2) {
+    return [
+      { left: 0, top: 0, w: 512, h: 256 },
+      { left: 0, top: 256, w: 512, h: 256 },
+    ];
+  }
+  return Array.from({ length: count }, (_, i) => ({
+    left: (i % 2) * 256,
+    top: Math.floor(i / 2) * 256,
+    w: 256,
+    h: 256,
+  }));
+}

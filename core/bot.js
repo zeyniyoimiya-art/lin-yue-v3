@@ -1,0 +1,103 @@
+// core/bot.js — conexión Baileys: QR/pairing, reconexión, mensajes, bienvenidas
+import makeWASocket, {
+  DisconnectReason,
+  useMultiFileAuthState,
+  fetchLatestBaileysVersion,
+  makeCacheableSignalKeyStore,
+  proto,
+} from 'baileys';
+import pino from 'pino';
+import { config, AUTH_DIR } from '../config.js';
+import { handleMessage } from './router.js';
+import { groupSettings } from './store.js';
+import { installSoundStickerCodec } from '../vendor/wa-sound-sticker/index.js';
+
+// Sin este codec, Baileys descarta el campo 134 y los stickers con audio
+// entrantes llegan vacíos (idempotente — sendSoundSticker también lo llama)
+installSoundStickerCodec(proto);
+
+let reconnects = 0;
+
+export async function startBot({ phone = '' } = {}) {
+  const { state, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
+  const { version } = await fetchLatestBaileysVersion().catch(() => ({ version: undefined }));
+  const logger = pino({ level: 'silent' });
+
+  const sock = makeWASocket({
+    version,
+    auth: { creds: state.creds, keys: makeCacheableSignalKeyStore(state.keys, logger) },
+    logger,
+    printQRInTerminal: false,
+    browser: [config.botName, 'Chrome', '1.0.0'],
+    markOnlineOnConnect: false,
+    syncFullHistory: false,
+  });
+
+  sock.ev.on('creds.update', saveCreds);
+
+  sock.ev.on('connection.update', async (u) => {
+    const { connection, lastDisconnect, qr } = u;
+    if (qr && !state.creds.registered) {
+      try {
+        const QRCode = (await import('qrcode')).default;
+        console.log('\n📱 Escanea este QR con WhatsApp > Dispositivos vinculados:\n');
+        console.log(await QRCode.toString(qr, { type: 'terminal', small: true }));
+      } catch { console.log('QR (escanea desde WhatsApp Web):', qr.slice(0, 60) + '...'); }
+    }
+    if (connection === 'open') {
+      reconnects = 0;
+      console.log(`✅ ${config.botName} conectado y listo.\n`);
+    }
+    if (connection === 'close') {
+      const code = lastDisconnect?.error?.output?.statusCode;
+      const loggedOut = code === DisconnectReason.loggedOut;
+      if (loggedOut) {
+        console.log('🚪 Sesión cerrada (logout). Borra data/auth/ y vuelve a vincular.');
+        return;
+      }
+      reconnects += 1;
+      const wait = Math.min(3000 * reconnects, 30000);
+      console.log(`🔌 Conexión cerrada (${code ?? '?'}) — reconectando en ${wait / 1000}s...`);
+      setTimeout(() => startBot({ phone }).catch(e => console.error('reconnect:', e)), wait);
+    }
+  });
+
+  // Pairing por código solo la primera vez (sin sesión)
+  if (phone && !state.creds.registered) {
+    setTimeout(async () => {
+      try {
+        const code = await sock.requestPairingCode(phone);
+        console.log(`\n🔑 Código de vinculación para +${phone}: ${code}`);
+        console.log('   WhatsApp > Dispositivos vinculados > Vincular con número\n');
+      } catch (e) { console.error('pairing:', e.message); }
+    }, 2500);
+  }
+
+  sock.ev.on('messages.upsert', async ({ messages, type }) => {
+    if (type !== 'notify') return;
+    for (const m of messages) {
+      try { await handleMessage(sock, m); }
+      catch (e) { console.error('msg:', e.message); }
+    }
+  });
+
+  sock.ev.on('group-participants.update', async (ev) => {
+    if (ev.action !== 'add') return;
+    try {
+      const gs = groupSettings(ev.id);
+      if (!gs.welcome) return;
+      const meta = await sock.groupMetadata(ev.id).catch(() => null);
+      for (const jid of ev.participants) {
+        const num = String(jid).split('@')[0].split(':')[0];
+        await sock.sendMessage(ev.id, {
+          text: `👋 Bienvenido(a) @${num} a *${config.botName}*${meta?.subject ? `\nGrupo: ${meta.subject}` : ''}`,
+          mentions: [jid],
+        });
+      }
+    } catch (e) { console.error('welcome:', e.message); }
+  });
+
+  return sock;
+}
+
+export default startBot;
