@@ -186,12 +186,17 @@ export function transcodeToWhatsAppOpus(inputPath, {
       if (start > 0) args.push('-ss', start.toFixed(3));
       args.push('-i', inputPath);
       if (targetDur > 0) args.push('-t', targetDur.toFixed(3));
-      // -vn -map 0:a:0 prevents cover-art video streams inside .ogg
+      // Receta anti "No se pudo reproducir el sonido del sticker" (SonoSticker v1.0.2
+      // + Baileys#2932): línea de tiempo normalizada, mono 24 kHz perfil voip y
+      // cero metadatos/pistas extra — los audios de redes sociales/Telegram
+      // (pre-salts de encoder, PTS raros, cover art) no se reproducían sin esto.
       args.push(
         '-vn', '-map', '0:a:0',
-        '-af', 'afade=t=in:st=0:d=0.008',
-        '-ar', '48000', '-ac', '1',
-        '-c:a', 'libopus', '-b:a', bitrate, '-vbr', 'on',
+        '-af', 'aresample=async=1:first_pts=0,asetpts=PTS-STARTPTS,afade=t=in:st=0:d=0.008',
+        '-ar', '24000', '-ac', '1',
+        '-c:a', 'libopus', '-application', 'voip',
+        '-b:a', bitrate, '-vbr', 'on',
+        '-map_metadata', '-1',
         '-f', 'ogg', tmpOut,
       );
       execFileSync(ffmpegBin, args, { timeout: 120_000, stdio: 'pipe' });
