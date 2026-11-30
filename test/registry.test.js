@@ -12,8 +12,8 @@ const r = await loadBoxes(BOXES);
 
 test('las cajitas cargan sin errores', () => {
   assert.deepStrictEqual(r.errors, [], `errores: ${r.errors.join(' | ')}`);
-  assert.ok(r.boxes >= 2, `esperaba ≥2 cajitas, llegó ${r.boxes}`);
-  assert.ok(r.count >= 15, `esperaba ≥15 comandos, llegó ${r.count}`);
+  assert.ok(r.boxes >= 3, `esperaba ≥3 cajitas, llegó ${r.boxes}`);
+  assert.ok(r.count >= 16, `esperaba ≥16 comandos, llegó ${r.count}`);
 });
 
 test('la cajita sticker está registrada con su conteo', () => {
@@ -21,6 +21,12 @@ test('la cajita sticker está registrada con su conteo', () => {
   assert.ok(b, 'existe boxes.get("sticker")');
   assert.strictEqual(b.name, 'sticker');
   assert.ok(b.count >= 7, `sticker debería tener ≥7 comandos, tiene ${b.count}`);
+});
+
+test('la cajita viewonce está registrada', () => {
+  const b = boxes.get('viewonce');
+  assert.ok(b, 'existe boxes.get("viewonce")');
+  assert.strictEqual(b.count, 1, 'viewonce tiene 1 comando');
 });
 
 test('la cajita admin está registrada CON su evento de joins', () => {
@@ -47,6 +53,11 @@ test('comandos y alias resuelven', () => {
   assert.ok(find('demote'));
   assert.ok(find('admins'));
   assert.ok(find('autokick'));
+  assert.ok(find('ver'), 'ver de la caja viewonce');
+  assert.strictEqual(find('abrir'), find('ver'));
+  assert.strictEqual(find('vo'), find('ver'));
+  // 'extraer' lo tiene .saud (sacar audio) desde v0.4.0 — sin choques
+  assert.strictEqual(find('extraer'), find('saud'));
 });
 
 test('CADA comando lleva su etiqueta de cajita', () => {

@@ -16,7 +16,8 @@ lin-yue-v3/
 ├── vendor/             ← wa-sound-sticker (codec audio→sticker)
 ├── boxes/              ← LAS CAJITAS (un experimento = una carpeta)
 │   ├── admin/          ← CAJITA #2 (kick/promote/autokick + evento onParticipantAdd)
-│   └── sticker/        ← CAJITA #1
+│   ├── sticker/        ← CAJITA #1
+│   └── viewonce/       ← CAJITA #3 (extraer una sola vista)
 │       ├── box.js         manifest: { name, title, commands }
 │       ├── commands.js    comandos: s sg ss tov toimg fus dur
 │       ├── engine.js      lógica pura: fusión + duración por tamaño
@@ -40,6 +41,12 @@ lin-yue-v3/
 - **`.autokick +51`** — al entrar cualquier número con ese prefijo, **fuera de una** (se guarda por grupo; `quitar +51` · `off` · sin args = lista)
 
 La cajita se suscribe al evento `onParticipantAdd` del bot grande — así el core solo despacha y la cajita decide (errores etiquetados `[caja:admin]`).
+
+## Cajita #3: `viewonce` 👁️ (v0.6.0)
+
+- `.ver` (`.extraer`, `.vo`) — **responde** al mensaje de *una sola vista* → el bot lo descarga y lo reenvía **normal, para todos** (imagen/video/audio, conserva caption y mimetype)
+- Funciona en grupos Y chats privados; si WhatsApp recortó el enlace del citado, busca el original en la caché de mensajes (y si no está, pide reenviarlo)
+- Extra: `unwrapMessage` ahora desenvuelve `viewOnceMessageExtension` y envolturas anidadas
 
 ## Cómo crear una cajita nueva (experimento)
 
