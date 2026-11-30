@@ -1,4 +1,6 @@
 // boxes/sticker/engine.js — LÓGICA PURA de la cajita sticker (sin I/O):
+import { extractSoundStickerInfo } from '../../vendor/wa-sound-sticker/index.js';
+// (línea original:)
 //   1) FUSIÓN  → cómo acomodar N imágenes en un lienzo 512×512.
 //   2) DURACIÓN POR TAMAÑO → los segundos que caben salen del presupuesto de bytes.
 // El resto de la caja (ffmpeg, WhatsApp) vive en commands.js; aquí solo matemática
@@ -69,6 +71,23 @@ export function fusionLayout(count) {
  * Elige de qué lado (adjunto o citado) viene un tipo de media.
  * keys: p.ej. ['imageMessage','stickerMessage'] — devuelve { side, key, container } o null.
  */
+/**
+ * Localiza el sticker CON SONIDO y de DÓNDE descargarlo.
+ * WhatsApp recorta url/directPath de lo citado (contextInfo) → si el citado
+ * no trae audio descargable, se intenta el ORIGINAL cacheado (lib/msgstore).
+ * Devuelve { info, source } — source=null cuando no hay audio accesible.
+ * (extractSoundStickerInfo desenvuelve solo audioStickerMessage y company.)
+ */
+export function pickSoundSticker(content, original = null) {
+  const direct = content ? extractSoundStickerInfo(content) : null;
+  if (direct?.hasAudio) return { info: direct, source: content };
+  const fromOrig = original ? extractSoundStickerInfo(original) : null;
+  if (fromOrig?.hasAudio) {
+    return { info: fromOrig, source: { key: original.key, message: original.message } };
+  }
+  return { info: direct || fromOrig, source: null };
+}
+
 export function pickSide(own, quoted, keys) {
   if (own) for (const k of keys) if (own[k]) return { side: 'own', key: k, container: own };
   if (quoted) for (const k of keys) if (quoted[k]) return { side: 'quoted', key: k, container: quoted };

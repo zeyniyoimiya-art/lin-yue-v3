@@ -2,7 +2,8 @@
 import fs from 'node:fs';
 import { config } from '../../config.js';
 import { mediaToFile, toSticker, toImage, stickerToVideo, tmpFile, quotedMessage, ensureFfmpegOnPath, probeDuration, unwrapMessage, extractAudio, contextInfoOf } from '../../lib/media.js';
-import { fusionLayout, planBySize, pickSide, pickAudio } from './engine.js';
+import { fusionLayout, planBySize, pickSide, pickAudio, pickSoundSticker } from './engine.js';
+import { getOriginal } from '../../lib/msgstore.js';
 import { withRetry } from '../../lib/retry.js';
 import { setPending, takePending, clearPending } from './pending.js';
 
@@ -460,32 +461,46 @@ export const commands = [
       const content = q || own;
       const vid = pickSide(own, q, ['videoMessage']);
       const aud = pickAudio(own, q);
-      let info = null;
-      if (content?.stickerMessage) {
-        const { extractSoundStickerInfo } = await import('../../vendor/wa-sound-sticker/index.js');
-        info = extractSoundStickerInfo(content);
-      }
-      if (!info?.hasAudio && !vid && !aud) {
-        if (pickSide(own, q, ['imageMessage', 'stickerMessage', 'audioStickerMessage'])) {
-          return ctx.reply(`Una imagen no tiene audio 🙃 — si quieres un sticker que SUENA: *${config.prefix}sc* (imagen/sticker + audio).`);
-        }
-        return ctx.reply('🎧 *Extraer audio*\nResponde a un *video* (saca su audio) o a un *sticker con sonido*.\nSale un audio suelto para reproducir o guardar.');
-      }
-      if (!info?.hasAudio && !vid && aud) return ctx.reply('Ese ya es audio ✅');
-      await ctx.react('⏳');
-      const paths = [];
-      try {
-        if (info?.hasAudio) {
+      // el citado de un sound sticker viene como audioStickerMessage (y sin urls)
+      // → pickSoundSticker desenvuelve y, si falta el enlace, usa el original cacheado
+      const ci = contextInfoOf(ctx.msg);
+      const original = ci?.stanzaId ? getOriginal(ctx.jid, ci.stanzaId) : null;
+      const { info, source } = pickSoundSticker(content, original);
+
+      if (source) {
+        await ctx.react('⏳');
+        const paths = [];
+        try {
           const baileysMod = await import('baileys');
           const { downloadSoundSticker } = await import('../../vendor/wa-sound-sticker/index.js');
-          const dl = await downloadSoundSticker({ key: ctx.msg.key, message: content }, { baileys: baileysMod });
+          const dl = await downloadSoundSticker(source, { baileys: baileysMod });
+          if (!dl.audioBuffer) return ctx.reply('😕 Ese sticker no traía audio descargable.');
           const ogg = tmpFile('ogg');
           paths.push(ogg);
           fs.writeFileSync(ogg, dl.audioBuffer);
           await sendOgg(ctx, ogg, dl.audioSeconds || 0);
           await ctx.react('🎧');
-          return;
+        } finally {
+          for (const f of paths) fs.promises.rm(f, { force: true }).catch(() => {});
         }
+        return;
+      }
+      if (!vid && !aud && !info && pickSide(own, q, ['imageMessage'])) {
+        return ctx.reply(`Una imagen no tiene audio 🙃 — si quieres un sticker que SUENA: *${config.prefix}sc* (imagen/sticker + audio).`);
+      }
+      if (!vid && !aud && info) {
+        if (info.audioMessage) {
+          return ctx.reply('😕 El audio de ese sticker llegó recortado en la respuesta y no tengo el original guardado — responde a él apenas llegue, o mándalo de nuevo.');
+        }
+        return ctx.reply(`🤫 Ese sticker es *silencioso* (no trae audio). Los que suenan son los *.ss* — créalos con *${config.prefix}sc* o *${config.prefix}ss*.`);
+      }
+      if (!vid && aud) return ctx.reply('Ese ya es audio ✅');
+      if (!vid && !aud && !info) {
+        return ctx.reply('🎧 *Extraer audio*\nResponde a un *video* (saca su audio) o a un *sticker con sonido*.\nSale un audio suelto para reproducir o guardar.');
+      }
+      await ctx.react('⏳');
+      const paths = [];
+      try {
         const m = await downloadSide(ctx, vid, 'mp4', paths);
         if (!m) return ctx.reply('No pude descargar el video.');
         const ogg = tmpFile('ogg');
