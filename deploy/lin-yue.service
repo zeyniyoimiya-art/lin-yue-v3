@@ -1,0 +1,15 @@
+[Unit]
+Description=Lin Yue Bot (WhatsApp) — arquitectura de cajas
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/lin-yue-v3
+EnvironmentFile=-/opt/lin-yue-v3/.env
+ExecStart=/usr/bin/node index.js
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
