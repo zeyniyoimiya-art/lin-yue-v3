@@ -56,3 +56,28 @@ test('acepta también que el resolver devuelva el array directo', async () => {
   const v = await resolveWaVersion([async () => [2, 3000, 5]]);
   assert.deepStrictEqual(v, [2, 3000, 5]);
 });
+
+test('ENTRE RESPALDOS gana la MÁS NUEVA (nunca volver a una vieja)', async () => {
+  // la viva falló; GitHub trae la de julio y lastKnown la de noviembre → noviembre
+  const nov = [2, 3000, 1056616254];
+  const v1 = await resolveWaVersion([
+    async () => { throw new Error('sin red'); },
+    async () => ({ version: [2, 3000, 1043857760] }), // julio
+  ], { lastKnown: nov });
+  assert.deepStrictEqual(v1, nov);
+
+  // al revés: si el respaldo tr algo MÁS nuevo que lastKnown → el respaldo
+  const v2 = await resolveWaVersion([
+    async () => { throw new Error('sin red'); },
+    async () => ({ version: [2, 3000, 1099999999] }),
+  ], { lastKnown: nov });
+  assert.deepStrictEqual(v2, [2, 3000, 1099999999]);
+});
+
+test('la primaria (viva) gana AUNQUE los respaldos traigan algo más nuevo', async () => {
+  const v = await resolveWaVersion([
+    async () => ({ version: [2, 3000, 1056616254] }), // la que sirve web.whatsapp.com
+    async () => ({ version: [2, 3000, 1099999999] }), // "más nueva" pero no verificada
+  ]);
+  assert.deepStrictEqual(v, [2, 3000, 1056616254]);
+});
