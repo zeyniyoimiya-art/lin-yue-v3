@@ -25,6 +25,11 @@ lin-yue-v3/
 └── test/               ← tests del andamiaje (registry, router)
 ```
 
+## ¿24/7 sin tu PC?
+Guía completa en **[DEPLOY.md](DEPLOY.md)** — resumen: **Oracle Cloud Always Free**
+(VM gratis para siempre, $0) o un **teléfono viejo con Termux** (ni tarjeta). Nada
+de Render ni GitHub Actions: duermen o se borran y el bot necesita estar siempre vivo.
+
 ## Por qué cajitas
 
 | Pasado (v2) | Ahora (v3) |
