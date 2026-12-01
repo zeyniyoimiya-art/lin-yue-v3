@@ -2,7 +2,6 @@
 import makeWASocket, {
   DisconnectReason,
   useMultiFileAuthState,
-  fetchLatestBaileysVersion,
   makeCacheableSignalKeyStore,
   proto,
 } from 'baileys';
@@ -14,16 +13,26 @@ import { groupSettings } from './store.js';
 import { remember } from '../lib/msgstore.js';
 import { setLink } from '../lib/link.js';
 import { installSoundStickerCodec } from '../vendor/wa-sound-sticker/index.js';
+import { resolveWaVersion } from '../lib/waversion.js';
 
 // Sin este codec, Baileys descarta el campo 134 y los stickers con audio
 // entrantes llegan vacíos (idempotente — sendSoundSticker también lo llama)
 installSoundStickerCodec(proto);
 
 let reconnects = 0;
+let lastWaVersion = null; // última versión que resolvimos (fallback si el fetch falla)
 
 export async function startBot({ phone = '' } = {}) {
   const { state, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
-  const { version } = await fetchLatestBaileysVersion().catch(() => ({ version: undefined }));
+  // 405 (client_too_old): WhatsApp rechaza versiones viejas → primero la VIVA
+  // de web.whatsapp.com, luego la lista de Baileys, luego la última que funcionó
+  const baileysMod = await import('baileys');
+  const version = await resolveWaVersion([
+    baileysMod.fetchLatestWaWebVersion,
+    baileysMod.fetchLatestBaileysVersion,
+  ], { lastKnown: lastWaVersion });
+  if (version) lastWaVersion = version;
+  console.log(`🧭 Versión WA: ${version ? version.join('.') : 'empaquetada (Baileys)'}`);
   const logger = pino({ level: 'silent' });
 
   const sock = makeWASocket({
