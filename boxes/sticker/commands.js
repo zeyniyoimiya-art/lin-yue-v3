@@ -1,9 +1,9 @@
 // commands/sticker.js — .s normal · .sg animado (≤16 s) · .ss con sonido (≤16 s)
 import fs from 'node:fs';
 import { config } from '../../config.js';
-import { mediaToFile, toSticker, toImage, stickerToVideo, tmpFile, quotedMessage, ensureFfmpegOnPath, probeDuration, unwrapMessage, extractAudio, contextInfoOf } from '../../lib/media.js';
+import { mediaToFile, toSticker, toImage, stickerToVideo, tmpFile, quotedMessage, ensureFfmpegOnPath, probeDuration, unwrapMessage, extractAudio, contextInfoOf, repairAudio } from '../../lib/media.js';
 import { fusionLayout, planBySize, pickSide, pickAudio, pickSoundSticker } from './engine.js';
-import { getOriginal } from '../../lib/msgstore.js';
+import { getOriginal, remember } from '../../lib/msgstore.js';
 import { withRetry } from '../../lib/retry.js';
 import { setPending, takePending, clearPending } from './pending.js';
 
@@ -103,7 +103,7 @@ async function buildAndSend(ctx, mode) {
         const { sendSoundSticker } = await import('../../vendor/wa-sound-sticker/index.js');
         const baileysMod = await import('baileys'); // nuestra copia: evita doble módulo
         ensureFfmpegOnPath();
-        await withRetry(() => sendSoundSticker(ctx.sock, ctx.jid, {
+        const resSs = await withRetry(() => sendSoundSticker(ctx.sock, ctx.jid, {
           filePath: inPath,
           useVideoAudio: true,
           fit: 'cover',
@@ -114,6 +114,7 @@ async function buildAndSend(ctx, mode) {
           quoted: ctx.msg,
           baileys: baileysMod,
         }), { label: 's:sound' });
+        if (resSs?.fullMsg) remember(resSs.fullMsg); // caché: .saud podrá re-extraer su audio
         await ctx.react('✅');
         return;
       } catch (e) {
@@ -125,11 +126,12 @@ async function buildAndSend(ctx, mode) {
 
     const animated = mode === 'animated';
     await toSticker(inPath, outPath, { animated });
-    await withRetry(() => ctx.sock.sendMessage(
+    const sentStk = await withRetry(() => ctx.sock.sendMessage(
       ctx.jid,
       { sticker: { url: outPath }, ...(animated ? { isAnimated: true } : {}) },
       { quoted: ctx.msg },
     ), { label: 'sticker' });
+    if (sentStk) remember(sentStk); // caché: .toimg/.flip sobre MIS stickers
     await ctx.react('✅');
   } finally {
     for (const f of [rawPath, inPath, outPath]) {
@@ -306,7 +308,7 @@ export const commands = [
           );
           oggFus = tmpFile('ogg');
           await fs.promises.writeFile(oggFus, dl.audioBuffer);
-          await withRetry(() => vendor.sendSoundSticker(ctx.sock, ctx.jid, {
+          const resFus = await withRetry(() => vendor.sendSoundSticker(ctx.sock, ctx.jid, {
             filePath: canvas,
             audioPath: oggFus,
             fit: 'cover',
@@ -317,10 +319,12 @@ export const commands = [
             quoted: ctx.msg,
             baileys: baileysMod,
           }), { label: 'fus:audio' });
+          if (resFus?.fullMsg) remember(resFus.fullMsg);
           await ctx.react('🔊');
         } else {
           await toSticker(canvas, out, { animated: false });
-          await withRetry(() => ctx.sock.sendMessage(ctx.jid, { sticker: { url: out } }, { quoted: ctx.msg }), { label: 'sticker' });
+          const sentFus = await withRetry(() => ctx.sock.sendMessage(ctx.jid, { sticker: { url: out } }, { quoted: ctx.msg }), { label: 'sticker' });
+          if (sentFus) remember(sentFus);
           await ctx.react('🧩');
         }
       } finally {
@@ -430,7 +434,7 @@ export const commands = [
         const baileysMod = await import('baileys');
         const { sendSoundSticker } = await import('../../vendor/wa-sound-sticker/index.js');
         ensureFfmpegOnPath();
-        await withRetry(() => sendSoundSticker(ctx.sock, ctx.jid, {
+        const resSc = await withRetry(() => sendSoundSticker(ctx.sock, ctx.jid, {
           filePath: visual,
           audioPath: mAud.path,
           fit: 'cover',
@@ -441,6 +445,7 @@ export const commands = [
           quoted: ctx.msg,
           baileys: baileysMod,
         }), { label: 'sc' });
+        if (resSc?.fullMsg) remember(resSc.fullMsg); // caché para .saud
         clearPending(ctx.jid);
         await ctx.react('🔊');
       } finally {
@@ -473,12 +478,21 @@ export const commands = [
         try {
           const baileysMod = await import('baileys');
           const { downloadSoundSticker } = await import('../../vendor/wa-sound-sticker/index.js');
-          const dl = await downloadSoundSticker(source, { baileys: baileysMod });
+          const target = source.key ? source : { key: ctx.msg.key, message: source };
+          const dl = await downloadSoundSticker(target, { baileys: baileysMod });
           if (!dl.audioBuffer) return ctx.reply('😕 Ese sticker no traía audio descargable.');
-          const ogg = tmpFile('ogg');
-          paths.push(ogg);
-          fs.writeFileSync(ogg, dl.audioBuffer);
-          await sendOgg(ctx, ogg, dl.audioSeconds || 0);
+          const raw = tmpFile('ogg');
+          paths.push(raw);
+          fs.writeFileSync(raw, dl.audioBuffer);
+          // repara fuentes viejas/corruptas (normalizador v0.4.3) para que SUENE
+          let sendPath = raw;
+          const fixed = tmpFile('ogg');
+          paths.push(fixed);
+          try {
+            await repairAudio(raw, fixed);
+            sendPath = fixed;
+          } catch { /* sin reparación posible: manda el original */ }
+          await sendOgg(ctx, sendPath, dl.audioSeconds || 0);
           await ctx.react('🎧');
         } finally {
           for (const f of paths) fs.promises.rm(f, { force: true }).catch(() => {});
@@ -539,11 +553,12 @@ export const commands = [
         // video → animado con espejo; imagen/sticker → primer frame con espejo
         const animated = m.type === 'video';
         await toSticker(m.path, out, { animated, vf: 'hflip' });
-        await withRetry(() => ctx.sock.sendMessage(
+        const sentFlip = await withRetry(() => ctx.sock.sendMessage(
           ctx.jid,
           { sticker: { url: out }, ...(animated ? { isAnimated: true } : {}) },
           { quoted: ctx.msg },
         ), { label: 'flip' });
+        if (sentFlip) remember(sentFlip);
         await ctx.react('🪞');
       } finally {
         for (const f of paths) fs.promises.rm(f, { force: true }).catch(() => {});

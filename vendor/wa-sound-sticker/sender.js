@@ -114,6 +114,13 @@ export async function sendSoundSticker(sock, jid, options = {}) {
     statusJidList: options.statusJidList,
   });
 
+  // Solo para el objeto RETORNADO (el wire ya se codificó arriba): deja el audio
+  // anidado en stickerMessage para que quien cache el mensaje (remember en
+  // commands) pueda re-extraerlo después con .saud. No altera lo que se envía.
+  if (audioMsg && fullMsg.message?.stickerMessage) {
+    fullMsg.message.stickerMessage.audioMessage = audioMsg;
+  }
+
   return {
     messageId: fullMsg.key.id,
     fullMsg,

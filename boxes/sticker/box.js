@@ -5,6 +5,6 @@ export const box = {
   name: 'sticker',
   title: 'Stickers',
   description: 'Stickers, sound stickers, fusiones (con audio), duración por tamaño, conversiones y espejo',
-  version: '0.6.1',
+  version: '0.6.2',
   commands,
 };
