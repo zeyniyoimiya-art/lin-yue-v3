@@ -19,7 +19,10 @@ if not exist "node_modules\ffmpeg-static\ffmpeg.exe" (
   call npm install-scripts approve ffmpeg-static 2>nul
   call npm install --no-audit --no-fund
 )
-node index.js %*
+rem --watch: al detectar cambios en el código (git pull, edición) el bot se
+rem reinicia SOLO — sin cerrar esta ventana. --watch-preserve-output conserva
+rem los logs/QR entre reinicios (requiere Node >= 21; usa Node 26 LTS).
+node --watch --watch-preserve-output index.js %*
 echo.
 echo [Lin Yue] El bot se detuvo. Presiona cualquier tecla para cerrar.
 pause >nul
