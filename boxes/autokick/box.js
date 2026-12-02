@@ -29,7 +29,7 @@ export const box = {
   name: 'autokick',
   title: 'Auto-expulsión',
   description: '🤖 Auto-expulsa al entrar ciertos prefijos (ej. +51)',
-  version: '0.9.0',
+  version: '0.9.1',
   commands,
   events: { onParticipantAdd },
 };

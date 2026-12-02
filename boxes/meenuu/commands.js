@@ -7,15 +7,23 @@ import { config } from '../../config.js';
 
 // Secciones fijas en el orden en que se muestran; lo no listado cae en "Otros".
 const SECTIONS = [
-  { icon: '🧩', label: 'Stickers', order: ['s', 'sg', 'ss', 'tov', 'toimg', 'fus', 'dur', 'sc', 'saud', 'flip'] },
-  { icon: '🛡️', label: 'Grupo', order: ['kick', 'promote', 'demote', 'admins', 'autokick'] },
-  { icon: '👁️', label: 'Vista única', order: ['viewonce'] },
-  { icon: '🤖', label: 'Utilidad', order: ['meenuu'] },
+  { icon: '🧩', label: 'STICKERS', order: ['s', 'sg', 'ss', 'tov', 'toimg', 'fus', 'dur', 'sc', 'saud', 'flip'] },
+  { icon: '🛡️', label: 'GRUPO', order: ['kick', 'promote', 'demote', 'admins', 'autokick'] },
+  { icon: '👁️', label: 'VISTA ÚNICA', order: ['viewonce'] },
+  { icon: '🤖', label: 'UTILIDAD', order: ['meenuu'] },
 ];
 
-function line(cmd) {
-  const alias = (cmd.aliases || []).length ? ` [${cmd.aliases.join(', ')}]` : '';
-  return `.${cmd.name}${alias} — ${cmd.desc || ''}`.trimEnd();
+const RULE_HEAVY = `⟦${'═'.repeat(34)}⟧`;
+const RULE_SOFT = `⟦${'─'.repeat(32)}⟧`;
+
+function renderSection(out, icon, label, cmds) {
+  out.push('');
+  out.push(`⟦ *${icon} ${label}* · ${cmds.length} ⟧ ${'━'.repeat(14)}`);
+  cmds.forEach((cmd, i) => {
+    const tree = i === cmds.length - 1 ? '└─' : '├─';
+    const alias = (cmd.aliases || []).length ? ` [${cmd.aliases.join(', ')}]` : '';
+    out.push(`${tree} *.${cmd.name}*${alias} — ${cmd.desc || ''}`.trimEnd());
+  });
 }
 
 export const commands = [
@@ -28,30 +36,31 @@ export const commands = [
       const groups = byCategory(); // boxName → [{ name, cmd }]
       const used = new Set();
       const out = [];
-      out.push('✨𝓛𝓲𝓷 𝓨𝓾𝓮 𝓑𝓸𝓽✨');
+
+      out.push(RULE_HEAVY);
+      out.push('  ✨ 𝓛𝓲𝓷 𝓨𝓾𝓮 𝓑𝓸𝓽 ✨');
       const v = boxes.get('meenuu')?.version || '';
-      out.push(`Menú v${v} · ${boxes.size} cajitas · ${allCommands.size} comandos`);
+      out.push(`  📦 Menú v${v} · ${boxes.size} cajitas · ${allCommands.size} comandos`);
+      out.push(RULE_HEAVY);
 
       for (const sec of SECTIONS) {
         const names = sec.order.filter((n) => groups.has(n));
         names.forEach((n) => used.add(n));
         if (!names.length) continue;
-        out.push('');
-        out.push(`*${sec.icon} ${sec.label}* (${names.length})`);
-        for (const n of names) for (const { cmd } of groups.get(n)) out.push(line(cmd));
+        renderSection(out, sec.icon, sec.label, names.flatMap((n) => groups.get(n).map((x) => x.cmd)));
       }
 
       // Cualquier cajita futura que no esté en SECTIONS aparece aquí
       const rest = [...groups.keys()].filter((n) => !used.has(n)).sort();
       if (rest.length) {
-        out.push('');
-        out.push(`*🔧 Otros* (${rest.length})`);
-        for (const n of rest) for (const { cmd } of groups.get(n)) out.push(line(cmd));
+        renderSection(out, '🔧', 'OTROS', rest.flatMap((n) => groups.get(n).map((x) => x.cmd)));
       }
 
       out.push('');
+      out.push(RULE_SOFT);
       out.push('📌 Prefijos: . # / — o directo: meenuu');
       if (config.ownerNumber) out.push(`👑 Owner: ${config.ownerNumber}`);
+      out.push(RULE_SOFT);
       return ctx.reply(out.join('\n'));
     },
   },
