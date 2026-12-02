@@ -12,15 +12,18 @@ const r = await loadBoxes(BOXES);
 
 test('las cajitas cargan sin errores', () => {
   assert.deepStrictEqual(r.errors, [], `errores: ${r.errors.join(' | ')}`);
-  assert.ok(r.boxes >= 3, `esperaba ≥3 cajitas, llegó ${r.boxes}`);
+  assert.ok(r.boxes >= 16, `esperaba ≥3 cajitas, llegó ${r.boxes}`);
   assert.ok(r.count >= 16, `esperaba ≥16 comandos, llegó ${r.count}`);
 });
 
-test('la cajita sticker está registrada con su conteo', () => {
-  const b = boxes.get('sticker');
-  assert.ok(b, 'existe boxes.get("sticker")');
-  assert.strictEqual(b.name, 'sticker');
-  assert.ok(b.count >= 7, `sticker debería tener ≥7 comandos, tiene ${b.count}`);
+test('FASE 2: cada comando vive en SU propia cajita (16 cajitas)', () => {
+  const names = ['s', 'sg', 'ss', 'tov', 'toimg', 'fus', 'dur', 'sc', 'saud', 'flip',
+    'kick', 'promote', 'demote', 'admins', 'autokick', 'viewonce'];
+  for (const n of names) {
+    const b = boxes.get(n);
+    assert.ok(b, `existe boxes.get("${n}")`);
+    assert.strictEqual(b.count, 1, `${n} debe tener exactamente1 comando`);
+  }
 });
 
 test('la cajita viewonce está registrada', () => {
@@ -29,10 +32,9 @@ test('la cajita viewonce está registrada', () => {
   assert.strictEqual(b.count, 1, 'viewonce tiene 1 comando');
 });
 
-test('la cajita admin está registrada CON su evento de joins', () => {
-  const b = boxes.get('admin');
-  assert.ok(b, 'existe boxes.get("admin")');
-  assert.ok(b.count >= 5, `admin debería tener ≥5 comandos, tiene ${b.count}`);
+test('la cajita autokick guarda el evento de joins', () => {
+  const b = boxes.get('autokick');
+  assert.ok(b, 'existe boxes.get("autokick")');
   assert.strictEqual(typeof b.events?.onParticipantAdd, 'function', 'evento onParticipantAdd');
 });
 

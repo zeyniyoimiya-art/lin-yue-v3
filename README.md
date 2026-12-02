@@ -15,9 +15,9 @@ lin-yue-v3/
 ├── lib/                ← utilidades compartidas (media, retry)
 ├── vendor/             ← wa-sound-sticker (codec audio→sticker)
 ├── boxes/              ← LAS CAJITAS (un experimento = una carpeta)
-│   ├── admin/          ← CAJITA #2 (kick/promote/autokick + evento onParticipantAdd)
-│   ├── sticker/        ← CAJITA #1
-│   └── viewonce/       ← CAJITA #3 (extraer una sola vista)
+│   ├── s/ sg/ ss/ …    ← Fase 2: UN comando = UNA cajita (16 cajitas)
+│   ├── autokick/       ← guarda el evento onParticipantAdd
+│   └── viewonce/       ← extraer una sola vista
 │       ├── box.js         manifest: { name, title, commands }
 │       ├── commands.js    comandos: s sg ss tov toimg fus dur
 │       ├── engine.js      lógica pura: fusión + duración por tamaño
@@ -49,7 +49,7 @@ Todos los comandos aceptan **`.ss` `#ss` `/ss` `ss` `SS`** (también mayúsculas
 y sin punto). Ojo: una palabra suelta que coincida con un comando (ej. `ver`)
 lo disparará — si molesta en grupos, se vuelve a exigir punto.
 
-## Cajita #2: `admin` 🛡️ (v0.5.0)
+## Moderación de grupo 🛡️ (kick · promote · demote · admins · autokick)
 
 - `.kick` (`.expulsar`) — responde o menciona → expulsa (requiere bot + sender admin)
 - `.promote` / `.demote` — quita/pone admin
@@ -82,7 +82,7 @@ export const box = {
 3. `npm test` → el registry debe cargarla **sin errores**.
 4. Los errores de sus comandos aparecerán como `[caja:mi-experimento]…`.
 
-## Cajita actual: `sticker` 🧩 (10 comandos)
+## Stickers 🧩 (10 comandos → ahora 10 cajitas: `s` `sg` `ss` `tov` `toimg` `fus` `dur` `sc` `saud` `flip`)
 
 - `.s` / `.sg` / `.ss` — sticker, gif animado, sound sticker (webp+ogg)
 - `.tov` / `.toimg` — video↔sticker, sticker→imagen
