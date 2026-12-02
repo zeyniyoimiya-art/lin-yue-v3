@@ -38,9 +38,9 @@ de Render ni GitHub Actions: duermen o se borran y el bot necesita estar siempre
 | error genérico `[cmd:ss]` | error **etiquetado**: `[caja:sticker][ss]` y el bot responde *«Falló la caja "sticker"»* |
 | tocar un módulo podía romper a otro | cada cajita se carga sola; si su `box.js` falla, se reporta **por nombre** y el resto sigue vivo |
 
-## Menú (.meenuu) 🍽️ (v0.9.1)
+## Menú (.meenuu) 🍽️ (v0.9.2)
 
-`.meenuu` lista **todo** el árbol de cajitas — se genera desde el registro, así que siempre está al día. Diseño épico: marcos `⟦═⟧`, secciones `⟦🧩 STICKERS⟧` y ramas `├─`/`└─` (el árbol, literal).
+`.meenuu` lista **todo** el árbol de cajitas — se genera desde el registro, así que siempre está al día. Diseño épico con **todo el formato de WhatsApp**: marcos `⟦═⟧`, secciones con contador en `código`, cita `>` en título y pie, negritas, cursivas, tachado `~.menu~` y spoiler `||owner||` en el pie.
 
 > ⚠️ Se llama **meenuu** a propósito: con el prefijo sin punto (bare), un comando llamado `menu` se dispararía en cualquier mensaje que contenga esa palabra.
 

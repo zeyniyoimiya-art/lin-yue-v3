@@ -16,13 +16,19 @@ const SECTIONS = [
 const RULE_HEAVY = `⟦${'═'.repeat(34)}⟧`;
 const RULE_SOFT = `⟦${'─'.repeat(32)}⟧`;
 
+// Las descripciones vienen de las cajitas como TEXTO PLANO: escapamos sus
+// caracteres de formato para que no rompan el diseño (un "~" suelto emparejaría
+// con nuestro tachado ~…~, un "*" con la negrita, etc).
+const SAFE_MAP = { '~': '≈', '*': '·', '_': '∙', '`': '´' };
+const safe = (s) => String(s || '').replace(/[~*_`]/g, (c) => SAFE_MAP[c]);
+
 function renderSection(out, icon, label, cmds) {
   out.push('');
-  out.push(`⟦ *${icon} ${label}* · ${cmds.length} ⟧ ${'━'.repeat(14)}`);
+  out.push(`⟦ *${icon} ${label}* · \`${cmds.length}\` ⟧ ${'━'.repeat(14)}`);
   cmds.forEach((cmd, i) => {
     const tree = i === cmds.length - 1 ? '└─' : '├─';
-    const alias = (cmd.aliases || []).length ? ` [${cmd.aliases.join(', ')}]` : '';
-    out.push(`${tree} *.${cmd.name}*${alias} — ${cmd.desc || ''}`.trimEnd());
+    const alias = (cmd.aliases || []).length ? ` _[${cmd.aliases.map(safe).join(', ')}]_` : '';
+    out.push(`${tree} *${'.' + cmd.name}*${alias} — ${safe(cmd.desc)}`.trimEnd());
   });
 }
 
@@ -37,10 +43,10 @@ export const commands = [
       const used = new Set();
       const out = [];
 
-      out.push(RULE_HEAVY);
-      out.push('  ✨ 𝓛𝓲𝓷 𝓨𝓾𝓮 𝓑𝓸𝓽 ✨');
+      // Título en CITA (>) con negrita + cursiva
+      out.push('> *✨ 𝓛𝓲𝓷 𝓨𝓾𝓮 𝓑𝓸𝓽 ✨*');
       const v = boxes.get('meenuu')?.version || '';
-      out.push(`  📦 Menú v${v} · ${boxes.size} cajitas · ${allCommands.size} comandos`);
+      out.push(`> _📦 Menú v${v} · ${boxes.size} cajitas · ${allCommands.size} comandos_`);
       out.push(RULE_HEAVY);
 
       for (const sec of SECTIONS) {
@@ -56,10 +62,12 @@ export const commands = [
         renderSection(out, '🔧', 'OTROS', rest.flatMap((n) => groups.get(n).map((x) => x.cmd)));
       }
 
+      // Pie: cita + código + tachado + spoiler, TODO el formato de WhatsApp
       out.push('');
       out.push(RULE_SOFT);
-      out.push('📌 Prefijos: . # / — o directo: meenuu');
-      if (config.ownerNumber) out.push(`👑 Owner: ${config.ownerNumber}`);
+      out.push('> _📌 Prefijos:_ `. # /` — _o directo:_ `meenuu`');
+      out.push('> ~.menu~ ❌ no existe → ✅ usa *.meenuu*');
+      out.push(`> ||👑 Owner: ${safe(config.ownerNumber) || '—'}||`);
       out.push(RULE_SOFT);
       return ctx.reply(out.join('\n'));
     },
