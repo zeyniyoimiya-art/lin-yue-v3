@@ -18,13 +18,26 @@ export function extractText(msg) {
     || '';
 }
 
+// Preflejos aceptados: el configurado (.) + # y / — y TAMBIÉN sin preflejo
+// ("ss", "SS", "autokick +51") siempre que el mensaje empiece con el comando.
+export const PREFIXES = ['.', '#', '/'];
+
 export function parseCommand(text) {
-  const prefix = config.prefix;
-  if (!text || !text.startsWith(prefix)) return null;
-  const body = text.slice(prefix.length).trim();
-  if (!body) return null;
-  const [name, ...args] = body.split(/\s+/);
-  return { name: name.toLowerCase(), args, text: args.join(' ') };
+  const t = String(text || '').trim();
+  if (!t) return null;
+  for (const p of [...new Set([config.prefix, ...PREFIXES])]) {
+    if (t.startsWith(p) && t.length > p.length) {
+      const body = t.slice(p.length).trim();
+      if (!body) return null;
+      const [name, ...args] = body.split(/\s+/);
+      return { name: name.toLowerCase(), args, text: args.join(' '), bare: false };
+    }
+  }
+  // sin preflejo: la primera palabra debe ser el comando (el router valida que
+  // exista en el registro). Una letra sola ("s") NUNCA dispara — es texto común.
+  const [name, ...args] = t.split(/\s+/);
+  if (name.length < 2) return null;
+  return { name: name.toLowerCase(), args, text: args.join(' '), bare: true };
 }
 
 function senderInfo(msg, jid) {
@@ -69,7 +82,7 @@ export async function handleMessage(sock, msg) {
   if (!parsed) return;
 
   const cmd = find(parsed.name);
-  if (!cmd) return;
+  if (!cmd) return; // mensaje normal (o comando inexistente) → se ignora
 
   const key = `${jid}|${info.raw}`;
   if (!info.isOwner) {
@@ -104,6 +117,11 @@ export async function handleMessage(sock, msg) {
   } catch (e) {
     const caja = cmd.box || 'desconocida'; // ← etiqueta de la cajita (arquitectura v3)
     console.error(`[caja:${caja}][${cmd.name}]`, e);
-    await ctx.reply(`⚠️ *Falló la caja «${caja}»* en \`${config.prefix}${cmd.name}\`\n${e.message}`).catch(() => {});
+    // el aviso también espera reconexión: si la caja cayó por conexión, el
+    // usuario AÚN ASÍ recibe el mensaje cuando el socket vuelva
+    await withRetry(
+      () => ctx.reply(`⚠️ *Falló la caja «${caja}»* en \`${config.prefix}${cmd.name}\`\n${e.message}`),
+      { label: 'aviso', tries: 3 },
+    ).catch(() => {});
   }
 }

@@ -71,6 +71,17 @@ export function fusionLayout(count) {
  * Elige de qué lado (adjunto o citado) viene un tipo de media.
  * keys: p.ej. ['imageMessage','stickerMessage'] — devuelve { side, key, container } o null.
  */
+/** Extensión de archivo según el campo de mensaje.
+ *  ffmpeg EXIGE ext correcta: guardar un sticker (webp) como ".src" hacía que
+ *  abriera el archivo sin paquetes → "Nothing was written into output file". */
+export function extForPick(key) {
+  if (key === 'videoMessage') return 'mp4';
+  if (key === 'stickerMessage') return 'webp';
+  if (key === 'imageMessage') return 'jpg';
+  if (key === 'audioMessage') return 'ogg';
+  return 'bin';
+}
+
 /**
  * Localiza el sticker CON SONIDO y de DÓNDE descargarlo.
  * WhatsApp recorta url/directPath de lo citado (contextInfo) → si el citado

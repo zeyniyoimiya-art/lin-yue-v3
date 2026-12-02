@@ -5,17 +5,21 @@ import { parseCommand, extractText } from '../core/router.js';
 test('parseCommand: formato correcto', () => {
   assert.deepStrictEqual(
     parseCommand('.yt https://youtu.be/x'),
-    { name: 'yt', args: ['https://youtu.be/x'], text: 'https://youtu.be/x' }
+    { name: 'yt', args: ['https://youtu.be/x'], text: 'https://youtu.be/x', bare: false }
   );
   const p = parseCommand('.play one two');
   assert.strictEqual(p.name, 'play');
   assert.deepStrictEqual(p.args, ['one', 'two']);
   assert.strictEqual(p.text, 'one two');
+  assert.strictEqual(p.bare, false);
 });
 
-test('parseCommand: ignora texto normal y vacíos', () => {
-  assert.strictEqual(parseCommand('hola bro'), null);
+test('parseCommand: vacíos → null; texto normal queda como bare (el router lo ignora si no hay comando)', () => {
+  const p = parseCommand('hola bro');
+  assert.strictEqual(p.name, 'hola'); // existe como palabra; find('hola') → null → ignorado
+  assert.strictEqual(p.bare, true);
   assert.strictEqual(parseCommand('.'), null);
+  assert.strictEqual(parseCommand('#'), null);
   assert.strictEqual(parseCommand(''), null);
   assert.strictEqual(parseCommand(null), null);
   assert.strictEqual(parseCommand(undefined), null);

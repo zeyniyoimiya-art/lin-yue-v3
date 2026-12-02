@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import { config } from '../../config.js';
 import { mediaToFile, toSticker, toImage, stickerToVideo, tmpFile, quotedMessage, ensureFfmpegOnPath, probeDuration, unwrapMessage, extractAudio, contextInfoOf, repairAudio } from '../../lib/media.js';
-import { fusionLayout, planBySize, pickSide, pickAudio, pickSoundSticker } from './engine.js';
+import { fusionLayout, planBySize, pickSide, pickAudio, pickSoundSticker, extForPick } from './engine.js';
 import { getOriginal, remember } from '../../lib/msgstore.js';
 import { withRetry } from '../../lib/retry.js';
 import { setPending, takePending, clearPending } from './pending.js';
@@ -277,7 +277,7 @@ export const commands = [
         return ctx.reply('🧩 *Fusión*\nAdjunta *una imagen o sticker* y *responde* a otra imagen/sticker.\nSi uno de los dos tiene AUDIO, la fusión sale con sonido 🔊');
       }
       const layout = fusionLayout(2);
-      const p1 = tmpFile('a'), p2 = tmpFile('b'), canvas = tmpFile('c'), out = tmpFile('webp');
+      const p1 = tmpFile('a'), p2 = tmpFile('b'), canvas = tmpFile('png'), out = tmpFile('webp');
       let oggFus = null;
       try {
         // la adjunta: le quitamos contextInfo para que mediaToFile NO tome la citada
@@ -546,7 +546,7 @@ export const commands = [
       await ctx.react('⏳');
       const paths = [];
       try {
-        const m = await downloadSide(ctx, src, 'src', paths);
+        const m = await downloadSide(ctx, src, extForPick(src.key), paths); // ext real: ffmpeg la exige
         if (!m) return ctx.reply('No pude descargar el medio.');
         const out = tmpFile('webp');
         paths.push(out);

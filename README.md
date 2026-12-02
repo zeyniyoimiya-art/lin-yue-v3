@@ -38,6 +38,11 @@ de Render ni GitHub Actions: duermen o se borran y el bot necesita estar siempre
 | error genérico `[cmd:ss]` | error **etiquetado**: `[caja:sticker][ss]` y el bot responde *«Falló la caja "sticker"»* |
 | tocar un módulo podía romper a otro | cada cajita se carga sola; si su `box.js` falla, se reporta **por nombre** y el resto sigue vivo |
 
+## Preflejos (v0.7.0)
+Todos los comandos aceptan **`.ss` `#ss` `/ss` `ss` `SS`** (también mayúsculas
+y sin punto). Ojo: una palabra suelta que coincida con un comando (ej. `ver`)
+lo disparará — si molesta en grupos, se vuelve a exigir punto.
+
 ## Cajita #2: `admin` 🛡️ (v0.5.0)
 
 - `.kick` (`.expulsar`) — responde o menciona → expulsa (requiere bot + sender admin)
