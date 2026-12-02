@@ -5,6 +5,6 @@ export const box = {
   name: 'fus',
   title: 'Fusión',
   description: 'Fusiona 2 imágenes/stickers en UN sticker',
-  version: '0.8.0',
+  version: '0.9.0',
   commands,
 };

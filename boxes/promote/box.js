@@ -5,6 +5,6 @@ export const box = {
   name: 'promote',
   title: 'Promover',
   description: '🛡️ Vuelve admin a un miembro',
-  version: '0.8.0',
+  version: '0.9.0',
   commands,
 };

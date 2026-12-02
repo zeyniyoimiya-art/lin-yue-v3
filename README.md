@@ -15,7 +15,7 @@ lin-yue-v3/
 ├── lib/                ← utilidades compartidas (media, retry)
 ├── vendor/             ← wa-sound-sticker (codec audio→sticker)
 ├── boxes/              ← LAS CAJITAS (un experimento = una carpeta)
-│   ├── s/ sg/ ss/ …    ← Fase 2: UN comando = UNA cajita (16 cajitas)
+│   ├── s/ sg/ ss/ …    ← Fase 2: UN comando = UNA cajita (17 cajitas)
 │   ├── autokick/       ← guarda el evento onParticipantAdd
 │   └── viewonce/       ← extraer una sola vista
 │       ├── box.js         manifest: { name, title, commands }
@@ -37,6 +37,12 @@ de Render ni GitHub Actions: duermen o se borran y el bot necesita estar siempre
 | `commands/` plano, todo mezclado | `boxes/<nombre>/` con su propio manifest |
 | error genérico `[cmd:ss]` | error **etiquetado**: `[caja:sticker][ss]` y el bot responde *«Falló la caja "sticker"»* |
 | tocar un módulo podía romper a otro | cada cajita se carga sola; si su `box.js` falla, se reporta **por nombre** y el resto sigue vivo |
+
+## Menú (.meenuu) 🍽️ (v0.9.0)
+
+`.meenuu` lista **todo** el árbol de cajitas — se genera desde el registro, así que siempre está al día.
+
+> ⚠️ Se llama **meenuu** a propósito: con el prefijo sin punto (bare), un comando llamado `menu` se dispararía en cualquier mensaje que contenga esa palabra.
 
 ## Auto-recarga (v0.7.1)
 `start.bat` corre con `node --watch`: al detectar cambios en el código
