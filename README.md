@@ -50,6 +50,15 @@ de Render ni GitHub Actions: duermen o se borran y el bot necesita estar siempre
 cerrar la ventana. Los logs/QR se conservan entre reinicios. (Los cambios en
 `.env` sí requieren reinicio manual.)
 
+## Auto-recuperación (v0.12.0)
+
+El bot **no vuelve a quedarse mudo**: un watchdog vigila el socket —
+
+- **💓 Latido** cada2 min (`onWhatsApp`) →2 fallos seguidos → **reconexión forzada** conservando `data/`
+- **💓 Silencio** de30 min sin ningún evento → reconexión **preventiva**
+- **4 reconexiones forzadas** en15 min → imprime el último recurso (quitar dispositivo + borrar `data/` + QR)
+- Los mensajes **recientes (≤90 s)** que lleguen como `append` durante una reconexión **sí se procesan** (antes se perdían)
+
 ## Preflejos (v0.7.0)
 Todos los comandos aceptan **`.ss` `#ss` `/ss` `ss` `SS`** (también mayúsculas
 y sin punto). Ojo: una palabra suelta que coincida con un comando (ej. `ver`)

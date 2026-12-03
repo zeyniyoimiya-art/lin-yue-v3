@@ -14,15 +14,18 @@ import { remember } from '../lib/msgstore.js';
 import { setLink } from '../lib/link.js';
 import { installSoundStickerCodec } from '../vendor/wa-sound-sticker/index.js';
 import { resolveWaVersion } from '../lib/waversion.js';
+import { createWatchdog } from '../lib/watchdog.js';
 
 // Sin este codec, Baileys descarta el campo 134 y los stickers con audio
 // entrantes llegan vacíos (idempotente — sendSoundSticker también lo llama)
 installSoundStickerCodec(proto);
 
 let reconnects = 0;
+let watchdog = null;
 let lastWaVersion = null; // última versión que resolvimos (fallback si el fetch falla)
 
 export async function startBot({ phone = '' } = {}) {
+  watchdog?.stop(); // el watchdog viejo pingeaba el socket que murió
   const { state, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
   // 405 (client_too_old): WhatsApp rechaza versiones viejas → primero la VIVA
   // de web.whatsapp.com, luego la lista de Baileys, luego la última que funcionó
@@ -47,6 +50,19 @@ export async function startBot({ phone = '' } = {}) {
 
   sock.ev.on('creds.update', saveCreds);
 
+  // 💓 watchdog (v0.12.0): "conectado pero mudo" → reconexión forzada
+  // conservando data/ (re-vincular QR queda solo como último recurso impreso)
+  watchdog = createWatchdog({
+    ping: () => sock.onWhatsApp(sock.user?.id || ''),
+    forceReconnect: () => {
+      try {
+        Promise.resolve(sock.ws?.close?.()).catch(() => {});
+      } catch (e) {
+        console.error('watchdog:', e?.message || e);
+      }
+    },
+  });
+
   sock.ev.on('connection.update', async (u) => {
     const { connection, lastDisconnect, qr } = u;
     if (qr && !state.creds.registered) {
@@ -59,10 +75,13 @@ export async function startBot({ phone = '' } = {}) {
     if (connection === 'open') {
       reconnects = 0;
       setLink(true);
+      watchdog?.reset();
+      watchdog?.start();
       console.log(`✅ ${config.botName} conectado y listo.\n`);
     }
     if (connection === 'close') {
       setLink(false);
+      watchdog?.stop();
       const code = lastDisconnect?.error?.output?.statusCode;
       const loggedOut = code === DisconnectReason.loggedOut;
       if (loggedOut) {
@@ -88,13 +107,7 @@ export async function startBot({ phone = '' } = {}) {
   }
 
   sock.ev.on('messages.upsert', async ({ messages, type }) => {
-    if (type !== 'notify') {
-      // 'append' = mensajes sincronizados al reconectar (llegaron mientras el bot
-      // estaba reiniciando) — se ignoran, pero DEJAMOS CONSTANCIA en consola.
-      if (messages?.length) console.log(`📩 tipo "${type}" (offline/histórico): ${messages.length} mensaje(s) ignorados`);
-      return;
-    }
-    for (const m of messages) {
+    const deliver = async (m) => {
       remember(m); // guardamos el original: el citado llega SIN enlace (ver lib/msgstore.js)
       const txt = m.message?.conversation
         || m.message?.extendedTextMessage?.text
@@ -105,8 +118,25 @@ export async function startBot({ phone = '' } = {}) {
       console.log(`📩 ${from}${m.key?.fromMe ? '·yo' : ''}: ${txt.slice(0, 60) || '(sticker/media)'}`);
       try { await handleMessage(sock, m); }
       catch (e) { console.error('msg:', e.message); }
+    };
+    if (type !== 'notify') {
+      // 'append' = mensajes offline (llegaron durante una reconexión/reinicio).
+      // Procesamos los RECIENTES (≤90 s) para que una reconexión forzada del
+      // watchdog no se coma mensajes; lo viejo es historia → solo se registra.
+      const cutoff = Math.floor(Date.now() / 1000) - 90;
+      const recent = (messages || []).filter((m) => Number(m.messageTimestamp || 0) >= cutoff);
+      if (messages?.length) console.log(`📩 tipo "${type}": ${messages.length} mensaje(s) — ${recent.length} recientes (≤90 s) procesados`);
+      for (const m of recent) await deliver(m);
+      return;
     }
+    for (const m of messages) await deliver(m);
   });
+
+  // cualquier actividad del socket refresca el silencio que vigila el watchdog
+  for (const ev of ['messages.upsert', 'connection.update', 'messages.update', 'chats.upsert',
+    'chats.update', 'contacts.update', 'presence.update', 'message-receipt.update', 'groups.update']) {
+    sock.ev.on(ev, () => watchdog?.noteEvent());
+  }
 
   sock.ev.on('group-participants.update', async (ev) => {
     if (ev.action !== 'add') return;

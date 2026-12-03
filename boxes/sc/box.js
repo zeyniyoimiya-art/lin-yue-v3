@@ -5,6 +5,6 @@ export const box = {
   name: 'sc',
   title: 'Sticker con audio',
   description: 'Imagen/sticker + audio → sticker que suena',
-  version: '0.11.3',
+  version: '0.12.0',
   commands,
 };
