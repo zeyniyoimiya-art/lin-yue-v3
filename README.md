@@ -38,7 +38,7 @@ de Render ni GitHub Actions: duermen o se borran y el bot necesita estar siempre
 | error genérico `[cmd:ss]` | error **etiquetado**: `[caja:sticker][ss]` y el bot responde *«Falló la caja "sticker"»* |
 | tocar un módulo podía romper a otro | cada cajita se carga sola; si su `box.js` falla, se reporta **por nombre** y el resto sigue vivo |
 
-## Menú (.meenuu) 🍽️ (v0.10.0)
+## Menú (.meenuu) 🍽️ (v0.11.0)
 
 `.meenuu` lista **todo** el árbol de cajitas — se genera desde el registro, así que siempre está al día. Diseño épico con **todo el formato de WhatsApp**: marcos `⟦═⟧`, secciones con contador en `código`, cita `>` en título y pie, negritas, cursivas, tachado `~.menu~` y spoiler `||owner||` en el pie.
 
@@ -91,6 +91,8 @@ export const box = {
 ## Stickers 🧩 (17 cajitas: `s` `sg` `ss` `tov` `toimg` `fus` `dur` `sc` `saud` `flip` `espejov` `girar` `gris` `negativo` `marco` `zoom` `sinfo`)
 
 Nuevos en v0.10.0 — filtros con ffmpeg: `girar` (grados), `gris`, `negativo`, `marco` (px + color), `zoom`, `espejov` + `sinfo` (info del medio).
+
+v0.11.0: `.fus` ahora **conserva el movimiento** (antes `sharp` dejaba solo1 frame → salía quieto) y `.sc` daba audio a stickers animados — ambos con test de integración real (`test/anim-audio.test.js`).
 
 - `.s` / `.sg` / `.ss` — sticker, gif animado, sound sticker (webp+ogg)
 - `.tov` / `.toimg` — video↔sticker, sticker→imagen
