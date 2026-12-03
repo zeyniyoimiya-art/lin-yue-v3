@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadBoxes } from '../core/registry.js';
+import { isAnimatedFile } from '../lib/stickerlib.js';
 import { ensureFfmpegOnPath, tmpFile, run, toSticker, stickerToVideo } from '../lib/media.js';
 import { probeInfo } from '../boxes/sinfo/commands.js';
 import { composeAnimated } from '../boxes/fus/commands.js';
@@ -80,5 +81,19 @@ test('.fus ANIMADA: conserva el movimiento (frames distintos en el tiempo)', asy
     assert.ok(!b1.equals(b2), 'frames a t=0.2 y t=2.5 DISTINTOS → el movimiento se conservó');
   } finally {
     for (const f of [vid, webp, png, comb, f1, f2]) fs.rmSync(f, { force: true });
+  }
+});
+
+test('detección por CONTENIDO: isAnimatedFile distingue gif de fijo', async () => {
+  const { vid, webp } = await makeAnimatedWebp();
+  const png = tmpFile('png');
+  try {
+    assert.strictEqual(await isAnimatedFile(webp), true, 'webp ANIMADO → true (pages>1)');
+    const { default: sharp } = await import('sharp');
+    await sharp({ create: { width: 8, height: 8, channels: 3, background: '#ffffff' } }).png().toFile(png);
+    assert.strictEqual(await isAnimatedFile(png), false, 'png fijo → false');
+    assert.strictEqual(await isAnimatedFile(vid), false, 'mp4 → false (no es webp animado)');
+  } finally {
+    for (const f of [vid, webp, png]) fs.rmSync(f, { force: true });
   }
 });

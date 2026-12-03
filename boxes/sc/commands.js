@@ -5,7 +5,7 @@ import { mediaToFile, toSticker, toImage, stickerToVideo, tmpFile, quotedMessage
 import { getOriginal, remember } from '../../lib/msgstore.js';
 import { withRetry } from '../../lib/retry.js';
 import { fusionLayout, planBySize, pickSide, pickAudio, pickSoundSticker, extForPick } from '../../lib/sticker-engine.js';
-import { downloadSide, sendOgg, HELP, buildAndSend } from '../../lib/stickerlib.js';
+import { downloadSide, sendOgg, HELP, buildAndSend, isAnimatedFile } from '../../lib/stickerlib.js';
 import { setPending, takePending, clearPending } from './pending.js';
 export const commands = [
 {
@@ -59,9 +59,12 @@ export const commands = [
         if (!mImg || !mAud) return ctx.reply('No pude descargar la imagen/sticker o el audio.');
 
         // visual: imagen tal cual · sticker fijo → png · sticker GIF → mp4 (el audio va aparte)
+        // Detección por CONTENIDO (pages>1): el flag del mensaje no era de confiar.
         let visual = mImg.path;
         if (img.key !== 'imageMessage') { // sticker fijo, GIF o sticker con audio
-          if (mImg.meta?.isAnimated) {
+          const anim = Boolean(mImg.meta?.isAnimated) || await isAnimatedFile(mImg.path);
+          console.log(`[sc] ${img.key} → animado=${anim} (flag=${Boolean(mImg.meta?.isAnimated)})`);
+          if (anim) {
             const mp4 = tmpFile('mp4');
             paths.push(mp4);
             await stickerToVideo(mImg.path, mp4);

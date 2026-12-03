@@ -6,7 +6,7 @@ import { mediaToFile, toSticker, toImage, stickerToVideo, tmpFile, quotedMessage
 import { getOriginal, remember } from '../../lib/msgstore.js';
 import { withRetry } from '../../lib/retry.js';
 import { fusionLayout, planBySize, pickSide, pickAudio, pickSoundSticker, extForPick } from '../../lib/sticker-engine.js';
-import { downloadSide, sendOgg, HELP, buildAndSend } from '../../lib/stickerlib.js';
+import { downloadSide, sendOgg, HELP, buildAndSend, isAnimatedFile } from '../../lib/stickerlib.js';
 
 /** Lados → mp4 y apilado vertical 512×512 (mismo layout que la rama estática).
  *  El movimiento NO se pierde: cada lado va en loop para igualar duraciones. */
@@ -65,7 +65,10 @@ export const commands = [
         const m1 = await mediaToFile(attached, p1);
         const m2 = await mediaToFile(ctx.msg, p2); // la citada (quoted)
         if (!m1 || !m2) return ctx.reply('Necesito 2 imágenes/stickers: adjunta uno y responde a otro.');
-        const animated = Boolean(m1.meta?.isAnimated) || Boolean(m2.meta?.isAnimated);
+        const anim1 = Boolean(m1.meta?.isAnimated) || await isAnimatedFile(m1.path);
+        const anim2 = Boolean(m2.meta?.isAnimated) || await isAnimatedFile(m2.path);
+        const animated = anim1 || anim2;
+        console.log(`[fus] lado1=${anim1} lado2=${anim2} → rama ${animated ? 'ANIMADA' : 'estática'}`);
 
         // ¿algún lado trae audio (sticker con sonido)? → la fusión sale CON sonido
         const baileysMod = await import('baileys');
