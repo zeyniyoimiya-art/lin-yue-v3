@@ -3,14 +3,17 @@ import makeWASocket, {
   DisconnectReason,
   useMultiFileAuthState,
   makeCacheableSignalKeyStore,
+  downloadContentFromMessage,
   proto,
 } from 'baileys';
 import pino from 'pino';
-import { config, AUTH_DIR } from '../config.js';
+import { config, AUTH_DIR, DATA_DIR } from '../config.js';
+import path from 'node:path';
 import { handleMessage } from './router.js';
 import { boxes } from './registry.js';
 import { groupSettings } from './store.js';
-import { remember } from '../lib/msgstore.js';
+import { remember, saveVo, setVoDir } from '../lib/msgstore.js';
+import { classifyViewOnce } from '../lib/media.js';
 import { setLink } from '../lib/link.js';
 import { installSoundStickerCodec } from '../vendor/wa-sound-sticker/index.js';
 import { resolveWaVersion } from '../lib/waversion.js';
@@ -20,9 +23,46 @@ import { createWatchdog } from '../lib/watchdog.js';
 // entrantes llegan vacíos (idempotente — sendSoundSticker también lo llama)
 installSoundStickerCodec(proto);
 
+// 👁️ copias de view-once en disco (v0.12.1) — sobreviven a reinicios
+setVoDir(path.join(DATA_DIR, 'vo'));
+
 let reconnects = 0;
 let watchdog = null;
 let lastWaVersion = null; // última versión que resolvimos (fallback si el fetch falla)
+
+// 👁️ snapshot de view-once AL LLEGAR (v0.12.1): WhatsApp recorta/bloquea el
+// contenido una vez abierto y el citado viene SIN url → copiamos ya (bytes o
+// texto) a data/vo/ para que .ver funcione aunque el bot se reinicie después.
+const snapshotVo = (m) => {
+  try {
+    const vo = classifyViewOnce(m?.message);
+    if (!vo) return;
+    const jid = m.key?.remoteJid;
+    const id = m.key?.id;
+    if (!jid || !id) return;
+    if (vo.kind === 'text') {
+      saveVo(jid, id, { kind: 'text', text: vo.text });
+      console.log('👁️ view-once TEXTO → copia guardada');
+      return;
+    }
+    const { meta, kind, mimetype, caption } = vo;
+    if (!meta.url && !meta.directPath) {
+      console.log(`👁️ view-once ${kind} llegó SIN url → no hay copia que guardar`);
+      return;
+    }
+    downloadContentFromMessage(meta, kind)
+      .then(async (stream) => {
+        const chunks = [];
+        for await (const ch of stream) chunks.push(ch);
+        const buf = Buffer.concat(chunks);
+        saveVo(jid, id, { kind, mimetype, caption, buf });
+        console.log(`👁️ view-once ${kind} → copia guardada (${buf.length} bytes)`);
+      })
+      .catch((e) => console.log(`👁️ view-once ${kind}: copia falló — ${e.message}`));
+  } catch (e) {
+    console.log('👁️ snapshot:', e.message);
+  }
+};
 
 export async function startBot({ phone = '' } = {}) {
   watchdog?.stop(); // el watchdog viejo pingeaba el socket que murió
@@ -109,6 +149,7 @@ export async function startBot({ phone = '' } = {}) {
   sock.ev.on('messages.upsert', async ({ messages, type }) => {
     const deliver = async (m) => {
       remember(m); // guardamos el original: el citado llega SIN enlace (ver lib/msgstore.js)
+      snapshotVo(m); // 👁️ view-once: copia al llegar (sobrevive apertura/reinicio)
       const txt = m.message?.conversation
         || m.message?.extendedTextMessage?.text
         || m.message?.imageMessage?.caption

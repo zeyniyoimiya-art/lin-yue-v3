@@ -59,6 +59,19 @@ El bot **no vuelve a quedarse mudo**: un watchdog vigila el socket —
 - **4 reconexiones forzadas** en15 min → imprime el último recurso (quitar dispositivo + borrar `data/` + QR)
 - Los mensajes **recientes (≤90 s)** que lleguen como `append` durante una reconexión **sí se procesan** (antes se perdían)
 
+## View-once total 👁️ (v0.12.1)
+
+WhatsApp (nov2026) ya permite "una sola vista" en **TODO**: texto, imágenes, videos y audios
+(beta Android `2.26.45.6` + iOS `26.45.10.73`: mantén presionado Enviar → *View once*).
+El bot se adapta:
+
+- **Copia al llegar** 📥: cada view-once que entra se guarda en `data/vo/` (bytes o texto)
+  *antes* de que se abra — WhatsApp recorta/bloquea el contenido después, y la copia
+  **sobrevive a reinicios** (solo un re-login la borra).
+- **`.ver`** ahora extrae texto view-once también, y sirve primero la copia (sin red).
+- Sin copia y sin enlace → mensaje claro: pide reenviar el archivo (el router lo pinta
+  como "Falló la caja viewonce…" en vez de romper).
+
 ## Preflejos (v0.7.0)
 Todos los comandos aceptan **`.ss` `#ss` `/ss` `ss` `SS`** (también mayúsculas
 y sin punto). Ojo: una palabra suelta que coincida con un comando (ej. `ver`)

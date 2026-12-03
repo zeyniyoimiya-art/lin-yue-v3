@@ -5,6 +5,6 @@ export const box = {
   name: 'tov',
   title: 'Sticker → video',
   description: 'Sticker → VIDEO (con audio si lo trae)',
-  version: '0.12.0',
+  version: '0.12.1',
   commands,
 };

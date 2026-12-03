@@ -4,7 +4,7 @@ import { commands } from './commands.js';
 export const box = {
   name: 'viewonce',
   title: 'Vista única',
-  description: 'Extrae medios de una sola vista (imagen/video/audio) y los reenvía normales, para todos',
-  version: '0.12.0',
+  description: 'Extrae view-once (texto, imagen, video, audio) y lo reenvía NORMAL, para todos — copia al llegar, sobrevive reinicios',
+  version: '0.12.1',
   commands,
 };
