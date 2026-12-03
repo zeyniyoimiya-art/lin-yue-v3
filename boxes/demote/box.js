@@ -5,6 +5,6 @@ export const box = {
   name: 'demote',
   title: 'Degradar',
   description: '👤 Quita el rol de admin a un miembro',
-  version: '0.11.2',
+  version: '0.11.3',
   commands,
 };

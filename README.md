@@ -92,7 +92,7 @@ export const box = {
 
 Nuevos en v0.10.0 — filtros con ffmpeg: `girar` (grados), `gris`, `negativo`, `marco` (px + color), `zoom`, `espejov` + `sinfo` (info del medio).
 
-v0.11.0: `.fus` ahora **conserva el movimiento** (antes `sharp` dejaba solo1 frame → salía quieto) y `.sc` daba audio a stickers animados — ambos con test de integración real (`test/anim-audio.test.js`). v0.11.1: la detección de animado ahora es por **CONTENIDO** (`pages>1` con sharp) — el flag del mensaje no era de confiar y `.sc`/`.fus` caían en la rama estática (sticker quieto con audio). La consola muestra `[sc] … animado=true/false` al ejecutar. v0.11.2: `.ss` con video/GIF SIN audio ya no revienta — pre-vuelo `hasAudioStream`, mensaje corto en chat (el error de ffmpeg solo a consola) y fallback ANIMADO (los testers 👾).
+v0.11.0: `.fus` ahora **conserva el movimiento** (antes `sharp` dejaba solo1 frame → salía quieto) y `.sc` daba audio a stickers animados — ambos con test de integración real (`test/anim-audio.test.js`). v0.11.1: la detección de animado ahora es por **CONTENIDO** (`pages>1` con sharp) — el flag del mensaje no era de confiar y `.sc`/`.fus` caían en la rama estática (sticker quieto con audio). La consola muestra `[sc] … animado=true/false` al ejecutar. v0.11.2: `.ss` con video/GIF SIN audio ya no revienta — pre-vuelo `hasAudioStream`, mensaje corto en chat (el error de ffmpeg solo a consola) y fallback ANIMADO (los testers 👾). v0.11.3: logs de diagnóstico en consola — `📩` = mensaje recibido, `⚡` = comando ejecutado, `📩 tipo "append"` = mensajes perdidos durante un reinicio.
 
 - `.s` / `.sg` / `.ss` — sticker, gif animado, sound sticker (webp+ogg)
 - `.tov` / `.toimg` — video↔sticker, sticker→imagen

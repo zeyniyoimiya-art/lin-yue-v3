@@ -5,6 +5,6 @@ export const box = {
   name: 'kick',
   title: 'Expulsar',
   description: '🚪 Expulsa a un miembro del grupo',
-  version: '0.11.2',
+  version: '0.11.3',
   commands,
 };

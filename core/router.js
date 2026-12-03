@@ -113,6 +113,7 @@ export async function handleMessage(sock, msg) {
   if (cmd.groupOnly && !jid.endsWith('@g.us')) return ctx.reply('👥 Este comando es solo para grupos.');
 
   try {
+    console.log(`⚡ ${cmd.name} · caja ${cmd.box || '?'}${parsed.bare ? ' · bare' : ''}`);
     await cmd.execute(ctx);
   } catch (e) {
     const caja = cmd.box || 'desconocida'; // ← etiqueta de la cajita (arquitectura v3)

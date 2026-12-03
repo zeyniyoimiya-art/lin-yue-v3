@@ -5,6 +5,6 @@ export const box = {
   name: 'admins',
   title: 'Staff del grupo',
   description: '🛡️ Lista el dueño y los admins del grupo',
-  version: '0.11.2',
+  version: '0.11.3',
   commands,
 };

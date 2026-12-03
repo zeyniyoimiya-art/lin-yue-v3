@@ -88,9 +88,21 @@ export async function startBot({ phone = '' } = {}) {
   }
 
   sock.ev.on('messages.upsert', async ({ messages, type }) => {
-    if (type !== 'notify') return;
+    if (type !== 'notify') {
+      // 'append' = mensajes sincronizados al reconectar (llegaron mientras el bot
+      // estaba reiniciando) — se ignoran, pero DEJAMOS CONSTANCIA en consola.
+      if (messages?.length) console.log(`📩 tipo "${type}" (offline/histórico): ${messages.length} mensaje(s) ignorados`);
+      return;
+    }
     for (const m of messages) {
       remember(m); // guardamos el original: el citado llega SIN enlace (ver lib/msgstore.js)
+      const txt = m.message?.conversation
+        || m.message?.extendedTextMessage?.text
+        || m.message?.imageMessage?.caption
+        || m.message?.videoMessage?.caption
+        || '';
+      const from = String(m.key?.remoteJid || '?').split('@')[0].split(':')[0];
+      console.log(`📩 ${from}${m.key?.fromMe ? '·yo' : ''}: ${txt.slice(0, 60) || '(sticker/media)'}`);
       try { await handleMessage(sock, m); }
       catch (e) { console.error('msg:', e.message); }
     }
