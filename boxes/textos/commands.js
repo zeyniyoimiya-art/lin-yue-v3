@@ -6,7 +6,7 @@ import { config } from '../../config.js';
 import { run, tmpFile } from '../../lib/media.js';
 import { withRetry } from '../../lib/retry.js';
 import { remember } from '../../lib/msgstore.js';
-import { ttsToMp3 } from '../../lib/tts.js';
+import { ttsToMp3, mp3ToOgg } from '../../lib/tts.js';
 import { planSticker, renderStaticSticker, renderAnimatedSticker } from './render.js';
 import ffmpegPath from 'ffmpeg-static';
 
@@ -67,12 +67,18 @@ export const commands = [
       try {
         const buf = await ttsToMp3(text);
         fs.writeFileSync(mp3, buf);
-        // MP3 → OGG/opus: WhatsApp reproduce eso como nota de voz
-        await run(ffmpegPath, ['-y', '-i', mp3, '-c:a', 'libopus', '-b:a', '48k', ogg]);
+        // MP3 → OGG/opus con duración mínima1 s (los ptt diminutos WA los tira)
+        const { secs } = await mp3ToOgg(mp3, ogg);
+        console.log(`🔊 tts ok: ${buf.length} B mp3 → ${secs.toFixed(1)} s ogg`);
         const sent = await withRetry(
           () => ctx.sock.sendMessage(
             ctx.jid,
-            { audio: { url: ogg }, mimetype: 'audio/ogg; codecs=opus', ptt: true },
+            {
+              audio: { url: ogg },
+              mimetype: 'audio/ogg; codecs=opus',
+              ptt: true,
+              seconds: Math.max(1, Math.round(secs)),
+            },
             { quoted: ctx.msg },
           ),
           { label: 'tts' },
@@ -81,6 +87,7 @@ export const commands = [
         await ctx.react('🔊');
       } catch (e) {
         const m = String(e.message || e);
+        console.error('tts:', m);
         if (/403|401|handshake|Unexpected server/i.test(m)) {
           return ctx.reply(
             '🎙️ *TTS*: Microsoft cambió el protocolo de las voces (msedge-tts@2.1.1 dejó de responder).\nAvisale al Owner — regla de la casa: investigar versión nueva antes de parchar.',

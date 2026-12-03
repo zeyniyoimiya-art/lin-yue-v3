@@ -144,3 +144,26 @@ test('.tts sin texto → usage (sin red)', async () => {
   assert.ok(ctx.replies[0].includes('.tts'));
   assert.strictEqual(ctx.sent.length, 0);
 });
+
+// ── tts helpers (sin red) ──
+test('escapeSsml: escapa caracteres XML', async () => {
+  const { escapeSsml } = await import('../lib/tts.js');
+  assert.strictEqual(escapeSsml('a & b < c > d " e \' f'), 'a &amp; b &lt; c &gt; d &quot; e &apos; f');
+});
+
+test('mp3ToOgg: audio de0.3 s se RELLENA a ≥1 s (ptt mínimo)', async () => {
+  const { mp3ToOgg } = await import('../lib/tts.js');
+  const { run } = await import('../lib/media.js');
+  const ffmpeg = (await import('ffmpeg-static')).default;
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tts-'));
+  try {
+    const short = path.join(dir, 'short.mp3');
+    await run(ffmpeg, ['-y', '-f', 'lavfi', '-i', 'anullsrc=r=24000:cl=mono', '-t', '0.3', short]);
+    const ogg = path.join(dir, 'out.ogg');
+    const { secs } = await mp3ToOgg(short, ogg);
+    assert.ok(secs >= 1.0, `duración ${secs} < 1 s`);
+    assert.ok(fs.statSync(ogg).size > 0);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

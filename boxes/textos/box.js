@@ -5,6 +5,6 @@ export const box = {
   name: 'textos',
   title: 'Stickers de texto',
   description: 'Texto → sticker meme (blanco/negro; largo → animado) + TTS con voz neural gratis',
-  version: '0.12.2',
+  version: '0.12.3',
   commands,
 };

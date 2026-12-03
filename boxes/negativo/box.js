@@ -5,6 +5,6 @@ export const box = {
   name: 'negativo',
   title: 'Negativo',
   description: '🎭 Imagen/video/sticker → colores invertidos',
-  version: '0.12.2',
+  version: '0.12.3',
   commands,
 };
