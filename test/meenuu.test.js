@@ -23,7 +23,7 @@ test('.meenuu existe y lista todos los comandos', async () => {
   const ctx = fakeCtx();
   await m.execute(ctx);
   const text = ctx.replies.join('\n');
-  for (const s of ['𝓛𝓲𝓷 𝓨𝓾𝓮 𝓑𝓸𝓽', '⟦', '══', '├─', '└─', 'STICKERS', 'GRUPO', '.s', '.kick', '.ver', '.meenuu', 'Prefijos', '> ', '_[', '`', '~', '||']) {
+  for (const s of ['𝓛𝓲𝓷 𝓨𝓾𝓮 𝓑𝓸𝓽', '⟦', '══', '├─', '└─', 'STICKERS', 'GRUPO', '.s', '.gris', '.sinfo', '.kick', '.ver', '.meenuu', 'Prefijos', '> ', '_[', '`', '~', '||']) {
     assert.ok(text.includes(s), `el menú debe mencionar "${s}"`);
   }
   assert.ok(!text.includes('undefined'), 'sin "undefined" en el texto');

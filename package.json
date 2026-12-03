@@ -1,6 +1,6 @@
 {
   "name": "lin-yue-v3",
-  "version": "0.9.2",
+  "version": "0.10.0",
   "description": "Lin Yue Bot v3 — arquitectura de cajas: el bot es la caja grande, cada módulo es una cajita aislada con errores etiquetados.",
   "type": "module",
   "main": "index.js",

@@ -12,13 +12,14 @@ const r = await loadBoxes(BOXES);
 
 test('las cajitas cargan sin errores', () => {
   assert.deepStrictEqual(r.errors, [], `errores: ${r.errors.join(' | ')}`);
-  assert.ok(r.boxes >= 17, `esperaba ≥17 cajitas, llegó ${r.boxes}`);
-  assert.ok(r.count >= 17, `esperaba ≥17 comandos, llegó ${r.count}`);
+  assert.ok(r.boxes >= 24, `esperaba ≥24 cajitas, llegó ${r.boxes}`);
+  assert.ok(r.count >= 24, `esperaba ≥24 comandos, llegó ${r.count}`);
 });
 
-test('FASE 2: cada comando vive en SU propia cajita (17 cajitas)', () => {
+test('FASE 2: cada comando vive en SU propia cajita (24 cajitas)', () => {
   const names = ['s', 'sg', 'ss', 'tov', 'toimg', 'fus', 'dur', 'sc', 'saud', 'flip',
-    'kick', 'promote', 'demote', 'admins', 'autokick', 'viewonce', 'meenuu'];
+    'kick', 'promote', 'demote', 'admins', 'autokick', 'viewonce', 'meenuu',
+    'espejov', 'girar', 'gris', 'negativo', 'marco', 'zoom', 'sinfo'];
   for (const n of names) {
     const b = boxes.get(n);
     assert.ok(b, `existe boxes.get("${n}")`);

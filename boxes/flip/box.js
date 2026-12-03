@@ -5,6 +5,6 @@ export const box = {
   name: 'flip',
   title: 'Espejo',
   description: 'Imagen/video/sticker → sticker con espejo horizontal',
-  version: '0.9.2',
+  version: '0.10.0',
   commands,
 };

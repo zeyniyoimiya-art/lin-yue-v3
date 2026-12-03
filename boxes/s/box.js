@@ -5,6 +5,6 @@ export const box = {
   name: 's',
   title: 'Sticker',
   description: 'Imagen/video → sticker normal (estático)',
-  version: '0.9.2',
+  version: '0.10.0',
   commands,
 };

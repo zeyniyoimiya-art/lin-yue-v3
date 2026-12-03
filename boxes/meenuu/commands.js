@@ -7,7 +7,7 @@ import { config } from '../../config.js';
 
 // Secciones fijas en el orden en que se muestran; lo no listado cae en "Otros".
 const SECTIONS = [
-  { icon: '🧩', label: 'STICKERS', order: ['s', 'sg', 'ss', 'tov', 'toimg', 'fus', 'dur', 'sc', 'saud', 'flip'] },
+  { icon: '🧩', label: 'STICKERS', order: ['s', 'sg', 'ss', 'tov', 'toimg', 'fus', 'dur', 'sc', 'saud', 'flip', 'espejov', 'girar', 'gris', 'negativo', 'marco', 'zoom', 'sinfo'] },
   { icon: '🛡️', label: 'GRUPO', order: ['kick', 'promote', 'demote', 'admins', 'autokick'] },
   { icon: '👁️', label: 'VISTA ÚNICA', order: ['viewonce'] },
   { icon: '🤖', label: 'UTILIDAD', order: ['meenuu'] },
@@ -67,7 +67,7 @@ export const commands = [
       out.push(RULE_SOFT);
       out.push('> _📌 Prefijos:_ `. # /` — _o directo:_ `meenuu`');
       out.push('> ~.menu~ ❌ no existe → ✅ usa *.meenuu*');
-      out.push(`> ||👑 Owner: ${safe(config.ownerNumber) || '—'}||`);
+      out.push(`||👑 Owner: ${safe(config.ownerNumber) || '—'}||`); // spoiler FUERA de la cita: dentro del > no revela
       out.push(RULE_SOFT);
       return ctx.reply(out.join('\n'));
     },
