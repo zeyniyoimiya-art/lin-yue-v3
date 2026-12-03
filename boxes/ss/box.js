@@ -5,6 +5,6 @@ export const box = {
   name: 'ss',
   title: 'Sound sticker',
   description: 'Video → sticker CON AUDIO (límite ~950KB)',
-  version: '0.11.1',
+  version: '0.11.2',
   commands,
 };

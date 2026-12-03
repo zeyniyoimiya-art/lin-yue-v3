@@ -5,6 +5,6 @@ export const box = {
   name: 'meenuu',
   title: 'Menú',
   description: 'Lista todos los comandos del bot — SOLO con .meenuu (nunca con "menu")',
-  version: '0.11.1',
+  version: '0.11.2',
   commands,
 };

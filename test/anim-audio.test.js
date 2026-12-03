@@ -8,7 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadBoxes } from '../core/registry.js';
 import { isAnimatedFile } from '../lib/stickerlib.js';
-import { ensureFfmpegOnPath, tmpFile, run, toSticker, stickerToVideo } from '../lib/media.js';
+import { ensureFfmpegOnPath, tmpFile, run, toSticker, stickerToVideo, hasAudioStream } from '../lib/media.js';
 import { probeInfo } from '../boxes/sinfo/commands.js';
 import { composeAnimated } from '../boxes/fus/commands.js';
 import ffmpegPath from 'ffmpeg-static';
@@ -95,5 +95,31 @@ test('detección por CONTENIDO: isAnimatedFile distingue gif de fijo', async () 
     assert.strictEqual(await isAnimatedFile(vid), false, 'mp4 → false (no es webp animado)');
   } finally {
     for (const f of [vid, webp, png]) fs.rmSync(f, { force: true });
+  }
+});
+
+test('hasAudioStream: detecta pista de audio (el pre-vuelo que evita el crash de .ss)', async () => {
+  ensureFfmpegOnPath();
+  const conAudio = tmpFile('mp4');
+  const mudo = tmpFile('mp4');
+  const png = tmpFile('png');
+  try {
+    await run(ffmpegPath, [
+      '-y', '-f', 'lavfi', '-i', 'testsrc=duration=0.5:size=64x64:rate=10',
+      '-f', 'lavfi', '-i', 'sine=frequency=440:duration=0.5',
+      '-shortest', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', conAudio,
+    ]);
+    await run(ffmpegPath, [
+      '-y', '-f', 'lavfi', '-i', 'testsrc=duration=0.5:size=64x64:rate=10',
+      '-c:v', 'libx264', '-pix_fmt', 'yuv420p', mudo,
+    ]);
+    const { default: sharp } = await import('sharp');
+    await sharp({ create: { width: 8, height: 8, channels: 3, background: '#ffffff' } }).png().toFile(png);
+
+    assert.strictEqual(await hasAudioStream(conAudio), true, 'video CON audio → true');
+    assert.strictEqual(await hasAudioStream(mudo), false, 'video MUDO → false (el caso del tester)');
+    assert.strictEqual(await hasAudioStream(png), false, 'imagen → false');
+  } finally {
+    for (const f of [conAudio, mudo, png]) fs.rmSync(f, { force: true });
   }
 });
