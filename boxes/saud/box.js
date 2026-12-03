@@ -5,6 +5,6 @@ export const box = {
   name: 'saud',
   title: 'Extraer audio',
   description: 'Video o sticker con sonido → audio suelto (Ogg/Opus)',
-  version: '0.12.1',
+  version: '0.12.2',
   commands,
 };

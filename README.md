@@ -15,7 +15,7 @@ lin-yue-v3/
 ├── lib/                ← utilidades compartidas (media, retry)
 ├── vendor/             ← wa-sound-sticker (codec audio→sticker)
 ├── boxes/              ← LAS CAJITAS (un experimento = una carpeta)
-│   ├── s/ sg/ ss/ …    ← Fase 2: UN comando = UNA cajita (24 cajitas)
+│   ├── s/ sg/ ss/ …    ← Fase 2: UN comando = UNA cajita (25 cajitas)
 │   ├── autokick/       ← guarda el evento onParticipantAdd
 │   └── viewonce/       ← extraer una sola vista
 │       ├── box.js         manifest: { name, title, commands }
@@ -72,6 +72,15 @@ El bot se adapta:
 - Sin copia y sin enlace → mensaje claro: pide reenviar el archivo (el router lo pinta
   como "Falló la caja viewonce…" en vez de romper).
 
+## Stickers de texto + TTS 🗨️ (v0.12.2)
+
+`.st <texto>` → sticker meme **blanco y negro** centrado (como los del grupo).
+Si el texto es largo (>90 chars) sale **animado** estilo máquina de escribir ✍️ (typewriter, ≤490 KB).
+
+`.tts <texto>` → nota de voz con **voz neural gratis** (es-ES, `msedge-tts@2.1.1` pineado —
+Microsoft rompió el protocolo3 veces en oct2026; si un día da403 → buscar versión nueva
+en npm antes de tocar código). **Sin api key** — solo economía.
+
 ## Preflejos (v0.7.0)
 Todos los comandos aceptan **`.ss` `#ss` `/ss` `ss` `SS`** (también mayúsculas
 y sin punto). Ojo: una palabra suelta que coincida con un comando (ej. `ver`)
@@ -110,7 +119,7 @@ export const box = {
 3. `npm test` → el registry debe cargarla **sin errores**.
 4. Los errores de sus comandos aparecerán como `[caja:mi-experimento]…`.
 
-## Stickers 🧩 (17 cajitas: `s` `sg` `ss` `tov` `toimg` `fus` `dur` `sc` `saud` `flip` `espejov` `girar` `gris` `negativo` `marco` `zoom` `sinfo`)
+## Stickers 🧩 (18 cajitas: `s` `sg` `ss` `tov` `toimg` `fus` `dur` `sc` `saud` `flip` `espejov` `girar` `gris` `negativo` `marco` `zoom` `sinfo` `st`)
 
 Nuevos en v0.10.0 — filtros con ffmpeg: `girar` (grados), `gris`, `negativo`, `marco` (px + color), `zoom`, `espejov` + `sinfo` (info del medio).
 
