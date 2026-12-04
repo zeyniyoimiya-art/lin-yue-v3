@@ -5,6 +5,6 @@ export const box = {
   name: 'gris',
   title: 'Blanco y negro',
   description: '🩶 Imagen/video/sticker → sticker en blanco y negro',
-  version: '0.12.3',
+  version: '0.13.0',
   commands,
 };

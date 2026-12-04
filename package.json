@@ -1,6 +1,6 @@
 {
   "name": "lin-yue-v3",
-  "version": "0.12.3",
+  "version": "0.13.0",
   "description": "Lin Yue Bot v3 \u2014 arquitectura de cajas: el bot es la caja grande, cada m\u00f3dulo es una cajita aislada con errores etiquetados.",
   "type": "module",
   "main": "index.js",
@@ -18,7 +18,7 @@
     "node": ">=20"
   },
   "dependencies": {
-    "baileys": "7.0.0-rc14",
+    "baileys": "7.0.2",
     "ffmpeg-static": "^5.3.0",
     "ffprobe-static": "^3.1.0",
     "msedge-tts": "2.1.1",

@@ -9,6 +9,8 @@ import makeWASocket, {
 import pino from 'pino';
 import { config, AUTH_DIR, DATA_DIR } from '../config.js';
 import path from 'node:path';
+import fs from 'node:fs';
+import { classifyClose, shouldStopFreshAuth } from '../lib/reconnect.js';
 import { handleMessage } from './router.js';
 import { boxes } from './registry.js';
 import { groupSettings } from './store.js';
@@ -27,6 +29,7 @@ installSoundStickerCodec(proto);
 setVoDir(path.join(DATA_DIR, 'vo'));
 
 let reconnects = 0;
+const freshAuthLog = []; // cuándos de los auto-limpiezos (guardia anti-bucle)
 let watchdog = null;
 let lastWaVersion = null; // última versión que resolvimos (fallback si el fetch falla)
 
@@ -123,13 +126,39 @@ export async function startBot({ phone = '' } = {}) {
       setLink(false);
       watchdog?.stop();
       const code = lastDisconnect?.error?.output?.statusCode;
-      const loggedOut = code === DisconnectReason.loggedOut;
-      if (loggedOut) {
-        console.log('🚪 Sesión cerrada (logout). Borra data/auth/ y vuelve a vincular.');
+      const plan = classifyClose(code);
+
+      if (plan.action === 'fresh-auth') {
+        // v0.13.0: la sesión ya no sirve (401/500/411) → el BOT solo borra
+        // data/auth y reinicia → sale QR nuevo. Se conserva data/ (vo incluido).
+        // Si pasa3 veces en10 min → frenamos (algo más profundo va mal).
+        if (shouldStopFreshAuth(freshAuthLog)) {
+          console.log('🚪 Logout repetido tras limpiar — revisa a mano:');
+          console.log('   1) WhatsApp > Dispositivos vinculados > quita el bot');
+          console.log('   2) Borra la carpeta data/ y reinicia (start.bat) para escanear QR');
+          return;
+        }
+        freshAuthLog.push(Date.now());
+        console.log(`🧹 Sesión inválida (${code}) → borro SOLO data/auth y pido QR nuevo (data/ se conserva)`);
+        try {
+          fs.rmSync(AUTH_DIR, { recursive: true, force: true });
+        } catch (e) {
+          console.error('auth wipe:', e.message);
+        }
+        setTimeout(() => startBot({ phone }).catch(e => console.error('reconnect:', e)), 800);
         return;
       }
+
+      if (plan.action === 'instant') {
+        // 515 = restartRequired: NORMAL después de escanear el QR → ya mismo
+        console.log('⚡ WhatsApp pide reiniciar sesión (515) — reconectando ya…');
+        setTimeout(() => startBot({ phone }).catch(e => console.error('reconnect:', e)), plan.wait);
+        return;
+      }
+
+      if (plan.warn) console.log(`⚠️ ${plan.warn}`);
       reconnects += 1;
-      const wait = Math.min(3000 * reconnects, 30000);
+      const wait = plan.wait ?? Math.min(3000 * reconnects, 30000);
       console.log(`🔌 Conexión cerrada (${code ?? '?'}) — reconectando en ${wait / 1000}s...`);
       setTimeout(() => startBot({ phone }).catch(e => console.error('reconnect:', e)), wait);
     }

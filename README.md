@@ -50,6 +50,17 @@ de Render ni GitHub Actions: duermen o se borran y el bot necesita estar siempre
 cerrar la ventana. Los logs/QR se conservan entre reinicios. (Los cambios en
 `.env` sí requieren reinicio manual.)
 
+## Auto re-login 🧹 (v0.13.0)
+
+Cuando WhatsApp echa la sesión (`401/500/411`), el bot **se re-vincula solo**:
+borra únicamente `data/auth/` (conserva `data/` — tus copias view-once incluidas),
+reinicia y **imprime el QR** → solo escanea. Sin borrar carpetas a mano.
+
+- `515` (normal tras escanear) → reconecta al instante.
+- `440` → aviso de instancia duplicada (una sola ventana).
+- Si el logout se repite3 veces en10 min → se frena y da instrucciones.
+- **baileys `7.0.2` estable** (el `rc14` tenía bugs de `401` reportados) — regla: última versión.
+
 ## Auto-recuperación (v0.12.0)
 
 El bot **no vuelve a quedarse mudo**: un watchdog vigila el socket —

@@ -5,6 +5,6 @@ export const box = {
   name: 'girar',
   title: 'Girar',
   description: '🔄 Gira imagen/video/sticker los grados que digas (defecto 90°)',
-  version: '0.12.3',
+  version: '0.13.0',
   commands,
 };

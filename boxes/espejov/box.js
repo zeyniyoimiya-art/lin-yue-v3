@@ -5,6 +5,6 @@ export const box = {
   name: 'espejov',
   title: 'Espejo vertical',
   description: '🙃 Imagen/video/sticker → espejo vertical',
-  version: '0.12.3',
+  version: '0.13.0',
   commands,
 };
