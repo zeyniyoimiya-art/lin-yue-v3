@@ -15,7 +15,7 @@ lin-yue-v3/
 ├── lib/                ← utilidades compartidas (media, retry)
 ├── vendor/             ← wa-sound-sticker (codec audio→sticker)
 ├── boxes/              ← LAS CAJITAS (un experimento = una carpeta)
-│   ├── s/ sg/ ss/ …    ← Fase 2: UN comando = UNA cajita (26 cajitas)
+│   ├── s/ sg/ ss/ …    ← Fase 2: UN comando = UNA cajita (27 cajitas)
 │   ├── autokick/       ← guarda el evento onParticipantAdd
 │   └── viewonce/       ← extraer una sola vista
 │       ├── box.js         manifest: { name, title, commands }
@@ -106,7 +106,8 @@ si ya salió, NO vuelve a salir** — el historial persiste en `data/pools/`
 
 - **523 frases de42 autores** (Wikiquote es + curadas) — crece con
   `scripts/collect-wikiquote.py` (idempotente, solo agrega).
-- Próxima fase: `.factoo` → verdades que la gente no acepta.
+- **Fase B HECHA**: `.factoo` (alias `.facto`/`.verdad`) → **244 verdades incómodas**,
+  mismas reglas: sin repetir, persistido en `data/pools/`, ♻️ al agotar.
 
 ## Preflejos (v0.7.0)
 Todos los comandos aceptan **`.ss` `#ss` `/ss` `ss` `SS`** (también mayúsculas

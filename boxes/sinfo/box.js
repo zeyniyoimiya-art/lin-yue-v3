@@ -5,6 +5,6 @@ export const box = {
   name: 'sinfo',
   title: 'Info del medio',
   description: '📐 Tamaño, peso y duración de una imagen/video/sticker',
-  version: '0.14.0',
+  version: '0.14.1',
   commands,
 };

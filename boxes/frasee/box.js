@@ -5,6 +5,6 @@ export const box = {
   name: 'frasee',
   title: 'Frases de filósofos',
   description: '🏛️ Frase aleatoria de filósofo —523 y creciendo, sin repetir NUNCA',
-  version: '0.14.0',
+  version: '0.14.1',
   commands,
 };
