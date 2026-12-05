@@ -3,7 +3,7 @@
 // .tts <texto> → nota de voz con la voz neural de Edge (gratis, sin api key 🔊)
 import fs from 'node:fs';
 import { config } from '../../config.js';
-import { run, tmpFile } from '../../lib/media.js';
+import { run, tmpFile, quotedMessage, textOfContent } from '../../lib/media.js';
 import { withRetry } from '../../lib/retry.js';
 import { remember } from '../../lib/msgstore.js';
 import { ttsToMp3, mp3ToOgg } from '../../lib/tts.js';
@@ -55,10 +55,13 @@ export const commands = [
     desc: '🔊 Lee tu texto en voz neural (español, gratis — msedge-tts sin api key)',
     usage: '.tts <texto> — ej: .tts hola profe',
     async execute(ctx) {
-      const text = (ctx.text || '').trim();
+      // texto escrito… o si no, el MENSAJE CITADO (responder con .tts)
+      const typed = (ctx.text || '').trim();
+      const quoted = quotedMessage(ctx.msg);
+      const text = typed || (quoted ? textOfContent(quoted) : '').trim();
       if (!text) {
         return ctx.reply(
-          `🔊 *${config.prefix}tts* <texto>\nLee tu mensaje en voz neural (es-ES, gratis).\nEj: *${config.prefix}tts hola profe*`,
+          `🔊 *${config.prefix}tts* <texto>\nLee en voz neural (es-ES, gratis). También puedes\n*responder a un mensaje* con ${config.prefix}tts para leer ese.\nEj: *${config.prefix}tts hola profe*`,
         );
       }
       await ctx.react('🎙️');
@@ -69,7 +72,7 @@ export const commands = [
         fs.writeFileSync(mp3, buf);
         // MP3 → OGG/opus con duración mínima1 s (los ptt diminutos WA los tira)
         const { secs } = await mp3ToOgg(mp3, ogg);
-        console.log(`🔊 tts ok: ${buf.length} B mp3 → ${secs.toFixed(1)} s ogg`);
+        console.log(`🔊 tts ok: ${text.length} chars → ${buf.length} B mp3 → ${secs.toFixed(1)} s ogg`);
         const sent = await withRetry(
           () => ctx.sock.sendMessage(
             ctx.jid,

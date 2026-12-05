@@ -5,6 +5,6 @@ export const box = {
   name: 'toimg',
   title: 'Sticker → imagen',
   description: 'Sticker → imagen PNG',
-  version: '0.13.0',
+  version: '0.13.1',
   commands,
 };

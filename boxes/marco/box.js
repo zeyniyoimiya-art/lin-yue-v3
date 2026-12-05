@@ -5,6 +5,6 @@ export const box = {
   name: 'marco',
   title: 'Marco',
   description: '🖼️ Imagen/video/sticker → sticker con marco (px y color)',
-  version: '0.13.0',
+  version: '0.13.1',
   commands,
 };

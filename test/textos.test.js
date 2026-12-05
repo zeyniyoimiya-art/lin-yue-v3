@@ -167,3 +167,65 @@ test('mp3ToOgg: audio de0.3 s se RELLENA a ≥1 s (ptt mínimo)', async () => {
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+// ── tts v0.13.1: limpieza, troceado y citado ──
+test('cleanForSpeech: quita asteriscos y viñetas (no los lee en voz alta)', async () => {
+  const { cleanForSpeech } = await import('../lib/tts.js');
+  assert.strictEqual(cleanForSpeech('*Pelaje:* Largo'), 'Pelaje: Largo');
+  assert.strictEqual(cleanForSpeech('- Cuerpo: Delgado\n- Cara: Peq'), 'Cuerpo: Delgado Cara: Peq');
+  assert.strictEqual(cleanForSpeech('**negrita** y `código`'), 'negrita y código');
+});
+
+test('splitForSpeech: trocea en oraciones ≤3500 bytes (límite servicio4096)', async () => {
+  const { splitForSpeech, TTS_CHUNK_BYTES } = await import('../lib/tts.js');
+  const long = ('Esto es una oración bastante larga para el troceo. ').repeat(90); // >3500 bytes
+  const pieces = splitForSpeech(long);
+  assert.ok(pieces.length >= 2, `un trozo: ${pieces.length}`);
+  for (const p of pieces) {
+    assert.ok(Buffer.byteLength(p, 'utf8') <= TTS_CHUNK_BYTES, `${Buffer.byteLength(p)} > ${TTS_CHUNK_BYTES}`);
+  }
+  assert.strictEqual(pieces.join(' ').replace(/\\s+/g, ' ').trim(),
+    long.replace(/\\s+/g, ' ').trim());
+});
+
+test('splitForSpeech: palabra gigante sin espacios también se parte', async () => {
+  const { splitForSpeech, TTS_CHUNK_BYTES } = await import('../lib/tts.js');
+  const word = 'a'.repeat(9000);
+  const pieces = splitForSpeech(word);
+  assert.ok(pieces.length >= 3);
+  for (const p of pieces) assert.ok(Buffer.byteLength(p, 'utf8') <= TTS_CHUNK_BYTES);
+  assert.strictEqual(pieces.join(''), word);
+});
+
+test('ttsToMp3: tope EXPLÍCITO (8000) en vez de corte mudo', async () => {
+  const { ttsToMp3, TTS_MAX_CHARS } = await import('../lib/tts.js');
+  await assert.rejects(
+    () => ttsToMp3('x'.repeat(TTS_MAX_CHARS + 1)),
+    /muy largo/,
+  );
+});
+
+test('ttsToMp3: solo markdown → texto vacío (sin llamar a la red)', async () => {
+  const { ttsToMp3 } = await import('../lib/tts.js');
+  await assert.rejects(() => ttsToMp3('*** ___ ```'), /vacío/);
+});
+
+test('textOfContent: conversación y caption de citados', async () => {
+  const { textOfContent } = await import('../lib/media.js');
+  assert.strictEqual(textOfContent({ conversation: 'hola' }), 'hola');
+  assert.strictEqual(textOfContent({ extendedTextMessage: { text: 'jaja' } }), 'jaja');
+  assert.strictEqual(textOfContent({ imageMessage: { caption: 'mira' } }), 'mira');
+  assert.strictEqual(textOfContent({ stickerMessage: {} }), '');
+  assert.strictEqual(textOfContent(null), '');
+});
+
+test('.tts sin texto y sin citado → usage (sin red)', async () => {
+  const tts = find('tts');
+  const ctx = fakeCtx({
+    key: { remoteJid: 'g@g.us', id: 'C' },
+    message: { conversation: 'tts' },
+  }, '');
+  await tts.execute(ctx);
+  assert.ok(ctx.replies[0].includes('.tts'));
+  assert.strictEqual(ctx.sent.length, 0);
+});

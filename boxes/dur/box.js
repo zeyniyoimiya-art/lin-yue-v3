@@ -5,6 +5,6 @@ export const box = {
   name: 'dur',
   title: 'Duración por tamaño',
   description: 'Cuántos segundos caben según el tamaño (950 KB)',
-  version: '0.13.0',
+  version: '0.13.1',
   commands,
 };

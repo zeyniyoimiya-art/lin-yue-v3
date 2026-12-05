@@ -5,6 +5,6 @@ export const box = {
   name: 'zoom',
   title: 'Zoom',
   description: '🔍 Imagen/video/sticker → zoom al centro',
-  version: '0.13.0',
+  version: '0.13.1',
   commands,
 };

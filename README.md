@@ -83,7 +83,7 @@ El bot se adapta:
 - Sin copia y sin enlace → mensaje claro: pide reenviar el archivo (el router lo pinta
   como "Falló la caja viewonce…" en vez de romper).
 
-## Stickers de texto + TTS 🗨️ (v0.12.2)
+## Stickers de texto + TTS 🗨️ (v0.13.1)
 
 `.st <texto>` → sticker meme **blanco y negro** centrado (como los del grupo).
 Si el texto es largo (>90 chars) sale **animado** estilo máquina de escribir ✍️ (typewriter, ≤490 KB).
@@ -91,6 +91,12 @@ Si el texto es largo (>90 chars) sale **animado** estilo máquina de escribir �
 `.tts <texto>` → nota de voz con **voz neural gratis** (es-ES, `msedge-tts@2.1.1` pineado —
 Microsoft rompió el protocolo3 veces en oct2026; si un día da403 → buscar versión nueva
 en npm antes de tocar código). **Sin api key** — solo economía.
+
+- **Límites reales** (investigado nov2026): el servicio exige ≤4096 B por petición y
+  ~10 min de audio → el bot **trocea solo** en fronteras de oración (≤3500 B) y concatena.
+  Tope explícito **8000 caracteres ≈9 min** (antes había un corte mudo de600 — bug).
+- **Responde a un mensaje con `.tts`** → lee EL CITADO (sin escribir nada).
+- Limpia markdown (`*negritas*`, viñetas) para no leer asterisks en voz alta.
 
 ## Preflejos (v0.7.0)
 Todos los comandos aceptan **`.ss` `#ss` `/ss` `ss` `SS`** (también mayúsculas
