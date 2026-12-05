@@ -5,6 +5,6 @@ export const box = {
   name: 'viewonce',
   title: 'Vista única',
   description: 'Extrae view-once (texto, imagen, video, audio) y lo reenvía NORMAL, para todos — copia al llegar, sobrevive reinicios',
-  version: '0.13.1',
+  version: '0.14.0',
   commands,
 };

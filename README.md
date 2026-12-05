@@ -15,7 +15,7 @@ lin-yue-v3/
 ├── lib/                ← utilidades compartidas (media, retry)
 ├── vendor/             ← wa-sound-sticker (codec audio→sticker)
 ├── boxes/              ← LAS CAJITAS (un experimento = una carpeta)
-│   ├── s/ sg/ ss/ …    ← Fase 2: UN comando = UNA cajita (25 cajitas)
+│   ├── s/ sg/ ss/ …    ← Fase 2: UN comando = UNA cajita (26 cajitas)
 │   ├── autokick/       ← guarda el evento onParticipantAdd
 │   └── viewonce/       ← extraer una sola vista
 │       ├── box.js         manifest: { name, title, commands }
@@ -97,6 +97,16 @@ en npm antes de tocar código). **Sin api key** — solo economía.
   Tope explícito **8000 caracteres ≈9 min** (antes había un corte mudo de600 — bug).
 - **Responde a un mensaje con `.tts`** → lee EL CITADO (sin escribir nada).
 - Limpia markdown (`*negritas*`, viñetas) para no leer asterisks en voz alta.
+
+## Frases de filósofos 🏛️ (v0.14.0)
+
+`.frasee` (alias `.frase`) → frase aleatoria de filósofo con **regla dura:
+si ya salió, NO vuelve a salir** — el historial persiste en `data/pools/`
+(sobrevive reinicios). Al agotar las523 se reinicia el ciclo avisando ♻️.
+
+- **523 frases de42 autores** (Wikiquote es + curadas) — crece con
+  `scripts/collect-wikiquote.py` (idempotente, solo agrega).
+- Próxima fase: `.factoo` → verdades que la gente no acepta.
 
 ## Preflejos (v0.7.0)
 Todos los comandos aceptan **`.ss` `#ss` `/ss` `ss` `SS`** (también mayúsculas

@@ -5,6 +5,6 @@ export const box = {
   name: 'sg',
   title: 'Sticker animado',
   description: 'Video/GIF → sticker animado (hasta 16 s)',
-  version: '0.13.1',
+  version: '0.14.0',
   commands,
 };
